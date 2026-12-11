@@ -283,6 +283,8 @@ El núcleo va en Rust y la interfaz en Tauri 2 con React. Todo compila hoy para 
 
 Al crear el repositorio se usan las versiones estables más recientes de cada herramienta y se fijan en `Cargo.lock` y `pnpm-lock.yaml`.
 
+El código de dicta-me se publica con licencia MIT.
+
 ### 7.1 Compatibilidad con macOS (siguiente fase)
 
 Ninguna pieza del stack bloquea macOS. Solo cambian la tecla de pegado, el instalador y los permisos.
@@ -303,7 +305,7 @@ Ninguna pieza del stack bloquea macOS. Solo cambian la tecla de pegado, el insta
 
 ## 8. Desarrollo con Claude Code
 
-Claude Code construye dicta-me por módulos, en el orden de la sección 9. Cada requerimiento tiene un ID (RF-04, RNF-03) que se cita en ramas, commits, pull requests y nombres de pruebas.
+Claude Code construye dicta-me por módulos, en el orden de la sección 9. Cada requerimiento tiene un ID (RF-04, RNF-03) que se cita en ramas, commits, pull requests y nombres de pruebas. Las términos utilizados para programar deben ser en idioma inglés (nombre de archivos, funciones, variables, etc). 
 
 **Reglas:**
 
@@ -311,7 +313,7 @@ Claude Code construye dicta-me por módulos, en el orden de la sección 9. Cada 
 - Cada pull request cita los IDs que cubre, incluye pruebas y pasa clippy, cargo test, cargo-deny, ESLint y Vitest.
 - Las decisiones de arquitectura nuevas se registran como ADR en `docs/adr/`.
 - Cada diagrama Mermaid de este documento se actualiza si la arquitectura cambia.
-- Claude Code trabaja en ramas y abre pull requests; una persona revisa y aprueba cada merge a `main`.
+- Claude Code trabaja en ramas y abre pull requests; una persona revisa y aprueba cada merge a `master`.
 
 ---
 

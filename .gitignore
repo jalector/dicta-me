@@ -1,1 +1,6 @@
-.claude/*
+# Rust
+target/
+
+# Interfaz
+node_modules/
+dist/

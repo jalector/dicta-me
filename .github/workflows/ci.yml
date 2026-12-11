@@ -1,0 +1,88 @@
+# CI de dicta-me: calidad, pruebas y compilación en Windows y macOS (RNF-06).
+# Los nombres de los checks, `ci (windows-latest)` y `ci (macos-latest)`, son
+# obligatorios en la protección de `master` (ADR 0006). Si cambian aquí, hay que
+# actualizar la protección en el mismo PR.
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+# Cancela las corridas anteriores de la misma rama.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ci:
+    name: ci (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Rust según rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Caché de Rust
+        uses: Swatinem/rust-cache@v2
+
+      - name: Instalar pnpm según packageManager
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/desktop/package.json
+
+      - name: Instalar Node según .node-version
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - name: Instalar dependencias de la interfaz
+        run: pnpm --dir apps/desktop install --frozen-lockfile
+
+      - name: Lint de la interfaz (ESLint, Prettier y tsc)
+        run: pnpm --dir apps/desktop lint
+
+      - name: Pruebas de la interfaz (Vitest)
+        run: pnpm --dir apps/desktop test
+
+      # Tauri no compila sin apps/desktop/dist/, así que va antes de Cargo.
+      - name: Compilar la interfaz
+        run: pnpm --dir apps/desktop build
+
+      - name: Formato de Rust
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Pruebas de Rust
+        run: cargo test --workspace
+
+      - name: Instalar cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: cargo-deny (dependencias, licencias, avisos y orígenes)
+        run: cargo deny check
+
+      - name: Compilar la app de Tauri (debug, sin instalador)
+        run: pnpm --dir apps/desktop tauri build --debug --no-bundle

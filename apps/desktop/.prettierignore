@@ -1,0 +1,5 @@
+# Archivos generados
+dist
+pnpm-lock.yaml
+src-tauri/gen
+src-tauri/target
