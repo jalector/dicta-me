@@ -1,0 +1,10 @@
+[package]
+name = "dicta-adapters"
+description = "Adaptadores de dicta-me para los puertos del núcleo (audio, voz a texto, pegado y archivos)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dicta-core = { path = "../dicta-core" }

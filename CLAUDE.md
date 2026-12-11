@@ -39,14 +39,20 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 - Identificadores y código en inglés; comentarios, documentación y textos de la interfaz en español.
 - Commits en español con Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`) y los IDs que cubren, por ejemplo `feat(core): máquina de estados de la sesión [RF-01]`.
 - Ramas: `tipo/id-descripcion`, por ejemplo `feat/rf-04-pegado-cursor`.
-- Nombres de pruebas con el ID: `rf04_restaura_portapapeles_despues_de_pegar`.
-- Trabaja en ramas y abre pull requests. No hagas merge a `main`: lo aprueba una persona.
+- Nombres de pruebas con el ID: `rf04_restores_clipboard_after_paste`.
+- Trabaja en ramas y abre pull requests. No hagas merge a `master`: lo aprueba una persona.
 
 ## Comandos
 
 El módulo M1 crea el proyecto; mantén esta lista al día si cambia.
 
+`pnpm --dir apps/desktop build` va antes de los comandos de Cargo: la app de Tauri no compila sin la carpeta `apps/desktop/dist/`.
+
 ```bash
+# Antes de Cargo (desde la raíz)
+pnpm --dir apps/desktop install
+pnpm --dir apps/desktop build
+
 # Rust
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
@@ -54,7 +60,6 @@ cargo test --workspace
 cargo deny check
 
 # Interfaz y app (desde la raíz)
-pnpm --dir apps/desktop install
 pnpm --dir apps/desktop lint
 pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev

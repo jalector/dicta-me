@@ -1,0 +1,9 @@
+[package]
+name = "dicta-core"
+description = "Núcleo de dicta-me: dominio, puertos y máquina de estados, sin dependencias de plataforma."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
