@@ -1,0 +1,365 @@
+# dicta-me: especificación del MVP
+
+Versión 1.0 · 11 de diciembre de 2026
+
+Este documento es la fuente de verdad del proyecto. Todas las decisiones están tomadas; lo que no aparece aquí se resuelve con la regla de la sección 11.
+
+---
+
+## 1. Visión del producto
+
+dicta-me es una aplicación de escritorio que convierte la voz en texto y lo escribe donde está el cursor, en cualquier programa. El usuario mantiene un atajo de teclado, habla, suelta la tecla y el texto aparece en Word, el navegador, Slack o su editor.
+
+**Problema que resuelve:** escribir a mano es más lento que hablar, y los dictados integrados (Windows, Google Docs) funcionan solo en ciertas apps, dependen de internet o fallan con el español de México.
+
+**Principios:**
+
+- **Funciona en cualquier app**, no solo en una ventana propia.
+- **Privado y sin internet:** el audio se procesa en el equipo y nunca se guarda.
+- **Cero fricción:** un atajo, sin ventanas que abrir para dictar.
+
+**Usuario objetivo del MVP:** una persona que escribe mucho en español (correos, documentos, mensajes) en una PC con Windows.
+
+---
+
+## 2. Alcance
+
+**Plataformas:** dicta-me es solo para computadoras de escritorio y laptops. Windows 10/11 de 64 bits en el MVP y macOS en la siguiente fase. Android, iPhone, iPad y cualquier otro dispositivo móvil quedan fuera del proyecto.
+
+**Idioma:** el MVP transcribe en español y toda la interfaz está en español.
+
+| Entra en el MVP | Queda fuera del MVP |
+| --- | --- |
+| Atajo global "mantener para hablar" | Transcripción en tiempo real (mientras se habla) |
+| Transcripción local con Whisper en español | Comandos de voz ("borra eso", "nuevo párrafo") |
+| Inserción del texto en el cursor de cualquier app | Corrección o reescritura con IA del texto dictado |
+| Indicador flotante de estado | Motores de voz en la nube (Deepgram, Azure) |
+| Icono en la bandeja del sistema con ajustes | macOS (siguiente fase; el stack ya lo soporta) |
+| Historial, modo alternar y diccionario personal | Cuentas, sincronización y pagos |
+| Instalador firmado para Windows | Actualización automática |
+
+**El MVP está terminado cuando:**
+
+- [ ] Una frase dictada de 10 segundos aparece correcta en Bloc de notas, Word, Chrome y Slack.
+- [ ] Todo funciona con el Wi-Fi apagado (después de descargar el modelo).
+- [ ] Una persona sin conocimientos técnicos instala la app y hace su primer dictado en menos de 3 minutos.
+
+---
+
+## 3. Requerimientos funcionales
+
+Los once requerimientos son imprescindibles para el MVP.
+
+| ID | Requerimiento | Criterio de aceptación |
+| --- | --- | --- |
+| RF-01 | Atajo global para dictar | Mantener Ctrl+Alt+Espacio graba; al soltar, transcribe. Funciona con cualquier app en primer plano. |
+| RF-02 | Captura de audio | Usa el micrófono predeterminado (o el elegido en ajustes) a 16 kHz mono. |
+| RF-03 | Transcripción local en español | Convierte el audio a texto con puntuación y mayúsculas, sin internet. |
+| RF-04 | Inserción en el cursor | Pega el texto en la app activa y después restaura lo que había en el portapapeles. |
+| RF-05 | Indicador de estado | Una píldora flotante muestra: escuchando, transcribiendo, listo o error. |
+| RF-06 | Icono en la bandeja | Menú con: pausar/activar, historial, ajustes y salir. |
+| RF-07 | Ajustes | Cambiar atajo, micrófono, modelo (rápido por defecto, o preciso) y modo (mantener o alternar). Se guardan entre sesiones. |
+| RF-08 | Descarga del modelo | En el primer arranque descarga el modelo elegido con barra de progreso y verifica su hash SHA-256. Después ya no necesita internet. |
+| RF-09 | Historial | Guarda los últimos 20 textos (nunca el audio) con botón para copiar cada uno. |
+| RF-10 | Modo alternar | Opción de pulsar el atajo una vez para empezar y otra para terminar, en lugar de mantenerlo. |
+| RF-11 | Diccionario personal | Lista de reemplazos que se aplica al texto antes de pegarlo (por ejemplo, "punto y aparte" → salto de línea, o un nombre propio mal reconocido → el correcto). Sus términos también se pasan a Whisper como prompt inicial. |
+
+**Modelos:**
+
+| Opción en ajustes | Modelo de whisper.cpp | Tamaño aproximado |
+| --- | --- | --- |
+| Rápido (por defecto) | `ggml-base-q5_1.bin`, multilingüe | 60 MB |
+| Preciso | `ggml-small-q5_1.bin`, multilingüe | 190 MB |
+
+Los modelos se descargan del repositorio oficial de modelos de whisper.cpp en Hugging Face y se guardan en la carpeta de datos de la app.
+
+---
+
+## 4. Requerimientos no funcionales
+
+| ID | Atributo | Meta medible |
+| --- | --- | --- |
+| RNF-01 | Latencia | Texto insertado en 3 s o menos después de soltar la tecla, para 10 s de audio, con el modelo rápido, en una laptop de 4 núcleos sin GPU. |
+| RNF-02 | Precisión | Error de palabras (WER) de 15 % o menos en español conversacional con el modelo preciso. |
+| RNF-03 | Privacidad | El audio solo vive en memoria; nunca se guarda en disco ni sale del equipo. |
+| RNF-04 | Sin conexión | Todo funciona sin internet después de descargar el modelo. La única llamada de red es esa descarga. |
+| RNF-05 | Recursos | 1.5 GB de RAM o menos dictando con el modelo preciso; menos de 2 % de CPU en reposo. |
+| RNF-06 | Plataforma | Windows 10 y 11 de 64 bits. El núcleo y la app se compilan y prueban también en macOS en cada cambio. No hay versión para móviles. |
+| RNF-07 | Instalación | Un instalador de 50 MB o menos (sin el modelo) que no pide permisos de administrador. |
+| RNF-08 | Fiabilidad | Si falla el pegado, el texto queda en el historial y en el portapapeles; nunca se pierde un dictado. |
+| RNF-09 | Mantenibilidad | Cobertura de pruebas de 70 % o más en `dicta-core`; cambiar de motor de voz no toca la interfaz. |
+
+---
+
+## 5. Experiencia de usuario
+
+dicta-me vive en la bandeja del sistema y solo aparece mientras se dicta. No hay ventana principal: la interfaz es el atajo.
+
+**Flujo de un dictado:**
+
+1. El usuario pone el cursor donde quiere escribir (un correo, un chat, un documento).
+2. Mantiene Ctrl+Alt+Espacio. Aparece una píldora flotante abajo al centro con "Escuchando" y una onda de audio.
+3. Habla y suelta la tecla. La píldora cambia a "Transcribiendo".
+4. El texto se pega en el cursor y la píldora muestra "Listo" durante un segundo antes de ocultarse.
+5. Si algo falla (sin micrófono, nada reconocido, pegado fallido), la píldora muestra el error en rojo y el texto queda en el historial.
+
+**Primer arranque:**
+
+1. Pantalla de bienvenida: elige el modelo (rápido, unos 60 MB, o preciso, unos 190 MB) y empieza la descarga.
+2. Prueba de micrófono con medidor de volumen.
+3. Dictado de prueba guiado en un cuadro de texto dentro de la app.
+
+**Superficies de la interfaz:**
+
+| Superficie | Qué muestra | Cuándo aparece |
+| --- | --- | --- |
+| Píldora flotante | Estado del dictado y nivel de audio | Solo mientras se dicta |
+| Menú de la bandeja | Pausar, historial, ajustes, salir | Clic en el icono |
+| Ventana de ajustes e historial | Pestañas: General (atajo, modo), Audio (micrófono), Modelo, Diccionario, Historial | Desde el menú |
+
+---
+
+## 6. Arquitectura
+
+El patrón principal es la **arquitectura hexagonal (puertos y adaptadores)**. El núcleo que orquesta el dictado no sabe qué micrófono, qué motor de voz ni qué sistema operativo usa. Pasar de Whisper local a una API en la nube, o de Windows a macOS, es escribir un adaptador nuevo sin tocar el resto.
+
+### 6.1 Componentes
+
+```mermaid
+flowchart TB
+  subgraph UI["Interfaz: Tauri 2 + React (MVVM)"]
+    Pildora["Píldora flotante"]
+    Bandeja["Menú de la bandeja"]
+    Ajustes["Ajustes e historial"]
+    VM["ViewModels (hooks de React)"]
+  end
+  subgraph Core["Núcleo: crate dicta-core en Rust, sin dependencias de plataforma"]
+    Session["DictationSession + máquina de estados"]
+    PAudio["AudioSource"]
+    PSTT["Transcriber"]
+    PIns["TextInserter"]
+    PHot["HotkeyListener"]
+    PRepo["SettingsRepository / HistoryRepository"]
+  end
+  subgraph Adapters["Adaptadores: dicta-adapters y src-tauri"]
+    AAudio["cpal: micrófono 16 kHz"]
+    ASTT["whisper-rs: whisper.cpp local"]
+    AIns["Portapapeles + Ctrl+V con enigo"]
+    AHot["tauri-plugin-global-shortcut"]
+    ARepo["Archivos JSON en la carpeta de datos"]
+  end
+  Pildora --> VM
+  Bandeja --> VM
+  Ajustes --> VM
+  VM -- "comandos de Tauri" --> Session
+  Session -- "eventos de Tauri" --> VM
+  Session --> PAudio
+  Session --> PSTT
+  Session --> PIns
+  Session --> PHot
+  Session --> PRepo
+  AAudio -. implementa .-> PAudio
+  ASTT -. implementa .-> PSTT
+  AIns -. implementa .-> PIns
+  AHot -. implementa .-> PHot
+  ARepo -. implementa .-> PRepo
+```
+
+`main.rs` (en `src-tauri`) crea cada adaptador y lo inyecta en el núcleo. Las pruebas del núcleo usan adaptadores falsos.
+
+### 6.2 Máquina de estados de la sesión
+
+```mermaid
+stateDiagram-v2
+  [*] --> Reposo
+  Reposo --> Grabando: atajo presionado (RF-01)
+  Grabando --> Transcribiendo: atajo soltado
+  Transcribiendo --> Insertando: texto listo
+  Transcribiendo --> Error: sin voz o falla del modelo
+  Insertando --> Reposo: texto pegado y guardado en historial
+  Insertando --> Error: falla el pegado
+  Error --> Reposo: aviso en la píldora; el texto queda en historial
+  Reposo --> Pausado: pausar desde la bandeja (RF-06)
+  Pausado --> Reposo: activar desde la bandeja
+```
+
+La sesión solo acepta el atajo en el estado Reposo, así que nunca graba mientras transcribe. En modo alternar (RF-10), la primera pulsación pasa de Reposo a Grabando y la segunda de Grabando a Transcribiendo.
+
+### 6.3 Patrones de diseño
+
+| Patrón | Dónde se usa | Por qué |
+| --- | --- | --- |
+| Hexagonal (puertos y adaptadores) | Toda la app | Aísla el núcleo de librerías y del sistema operativo. |
+| Máquina de estados (State) | `DictationSession` | Evita estados imposibles, como grabar mientras se transcribe. |
+| Strategy | Motor de voz e inserción de texto | Cambiar entre modelo rápido o preciso, o entre pegar y teclear, desde ajustes. |
+| MVVM | Interfaz con React | Los componentes solo pintan; la lógica de pantalla vive en hooks que hacen de ViewModels y se prueban sin abrir ventanas. |
+| Observer (eventos de Tauri) | Núcleo → interfaz | La píldora y el historial reaccionan a eventos sin que el núcleo los conozca. |
+| Productor-consumidor | Audio y transcripción | Un hilo graba y envía el audio por un canal; otro transcribe. La interfaz nunca se congela. |
+| Inyección de dependencias | `main.rs` (raíz de composición) | Un solo lugar arma las piezas; las pruebas usan adaptadores falsos. |
+
+### 6.4 Puertos del núcleo
+
+Traits de Rust en `dicta-core`. Las firmas son la referencia; los tipos internos pueden afinarse sin cambiar su propósito.
+
+```rust
+pub trait AudioSource {
+    fn start(&mut self) -> Result<(), CoreError>;
+    fn stop(&mut self) -> Result<AudioBuffer, CoreError>; // PCM f32, 16 kHz, mono
+}
+
+pub trait Transcriber {
+    fn transcribe(
+        &self,
+        audio: &AudioBuffer,
+        language: Language,          // Español en el MVP
+        initial_prompt: Option<&str> // términos del diccionario personal (RF-11)
+    ) -> Result<Transcript, CoreError>;
+}
+
+pub trait TextInserter {
+    fn insert(&self, text: &str) -> Result<(), CoreError>;
+}
+
+pub trait HotkeyListener {
+    fn register(
+        &mut self,
+        hotkey: Hotkey,
+        on_event: Box<dyn Fn(HotkeyEvent) + Send + Sync>, // Pressed | Released
+    ) -> Result<(), CoreError>;
+}
+
+pub trait SettingsRepository {
+    fn load(&self) -> Result<Settings, CoreError>;
+    fn save(&self, settings: &Settings) -> Result<(), CoreError>;
+}
+
+pub trait HistoryRepository {
+    fn append(&self, entry: HistoryEntry) -> Result<(), CoreError>; // guarda máximo 20
+    fn recent(&self, limit: usize) -> Result<Vec<HistoryEntry>, CoreError>;
+}
+```
+
+### 6.5 Estructura del repositorio
+
+```
+dicta-me/
+  CLAUDE.md              # instrucciones para Claude Code: reglas, comandos y orden de trabajo
+  Cargo.toml             # workspace de Rust
+  deny.toml              # reglas de cargo-deny (dicta-core sin crates de plataforma)
+  crates/
+    dicta-core/          # dominio, puertos (traits), DictationSession; sin crates de plataforma
+    dicta-adapters/      # cpal, whisper-rs, enigo, archivos JSON
+  apps/
+    desktop/             # una sola app de Tauri para Windows y macOS
+      src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri
+      src/               # React + TypeScript: píldora, bandeja, ajustes, historial
+  docs/
+    especificacion.md    # este documento
+    adr/                 # decisiones de arquitectura
+  .github/workflows/     # CI en Windows y macOS
+```
+
+---
+
+## 7. Stack tecnológico
+
+El núcleo va en Rust y la interfaz en Tauri 2 con React. Todo compila hoy para Windows y después para macOS, sin reescribir el núcleo. Todas las piezas son de código abierto. Se eligió Rust en lugar de Python porque whisper.cpp aprovecha la GPU de las Mac (Metal y Core ML) y Tauri produce instaladores más pequeños, que arrancan más rápido y usan menos memoria. En Windows, la velocidad de transcripción es equivalente en ambos.
+
+| Capa | Tecnología | Por qué |
+| --- | --- | --- |
+| Núcleo | Rust estable (crate `dicta-core`) | Compila igual para Windows y macOS. Su compilador estricto detecta muchos errores antes de ejecutar. |
+| Interfaz | [Tauri 2](https://v2.tauri.app/) + React + TypeScript (Vite) | Un mismo proyecto genera la app para Windows y macOS, con instaladores pequeños. |
+| Gestor de paquetes JS | pnpm | Instalaciones rápidas y reproducibles. |
+| Voz a texto | [whisper-rs](https://docs.rs/crate/whisper-rs/latest) sobre [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | whisper.cpp corre en Windows y macOS, con aceleración Metal y Core ML en Mac con Apple Silicon. |
+| Detección de voz | VAD de whisper.cpp | Recorta silencios y evita texto inventado en las pausas. |
+| Audio | [cpal](https://docs.rs/crate/cpal/latest) | Un solo crate para WASAPI en Windows y Core Audio en macOS. |
+| Atajo global | [tauri-plugin-global-shortcut](https://v2.tauri.app/plugin/global-shortcut/) | Plugin oficial de Tauri; distingue presionar y soltar, y funciona en Windows y macOS. |
+| Inserción de texto | Plugin de portapapeles de Tauri + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. Teclear con enigo queda como método alterno. |
+| Ajustes e historial | serde + archivos JSON en la carpeta de datos de la app | No necesita base de datos. |
+| Pruebas | cargo test, Vitest, WebdriverIO + tauri-driver | Cubren el núcleo, la interfaz y el flujo de extremo a extremo. |
+| Calidad | clippy, rustfmt, cargo-deny, ESLint, Prettier, TypeScript estricto | Reglas que se ejecutan antes de cada pull request. |
+| Empaquetado | Bundler de Tauri (NSIS en Windows, .dmg en macOS) + firma de código | Instaladores sin dependencias extra; en macOS además se notariza con Apple. |
+| Integración continua | GitHub Actions con jobs en Windows y macOS | Comprueba en cada cambio que la app compila y pasa las pruebas en ambos sistemas. |
+
+Al crear el repositorio se usan las versiones estables más recientes de cada herramienta y se fijan en `Cargo.lock` y `pnpm-lock.yaml`.
+
+### 7.1 Compatibilidad con macOS (siguiente fase)
+
+Ninguna pieza del stack bloquea macOS. Solo cambian la tecla de pegado, el instalador y los permisos.
+
+| Pieza | Windows (MVP) | macOS (siguiente fase) |
+| --- | --- | --- |
+| Núcleo `dicta-core` | El mismo crate | El mismo crate |
+| Voz a texto | whisper.cpp en CPU | whisper.cpp con Metal o Core ML en Apple Silicon |
+| Audio | cpal con WASAPI | cpal con Core Audio |
+| Interfaz | Píldora y bandeja del sistema con Tauri | Píldora y barra de menús con Tauri |
+| Atajo global | Plugin global-shortcut | El mismo plugin |
+| Inserción de texto | Portapapeles + Ctrl+V | Portapapeles + Cmd+V |
+| Instalador | NSIS firmado | .dmg firmado y notarizado por Apple |
+
+**Requisito de macOS:** el usuario debe conceder permiso de micrófono y de Accesibilidad para que dicta-me pueda simular Cmd+V en otras apps. El primer arranque en macOS guía para dar esos permisos y avisa si faltan.
+
+---
+
+## 8. Desarrollo con Claude Code
+
+Claude Code construye dicta-me por módulos, en el orden de la sección 9. Cada requerimiento tiene un ID (RF-04, RNF-03) que se cita en ramas, commits, pull requests y nombres de pruebas.
+
+**Reglas:**
+
+- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, whisper-rs). cargo-deny lo comprueba en la CI.
+- Cada pull request cita los IDs que cubre, incluye pruebas y pasa clippy, cargo test, cargo-deny, ESLint y Vitest.
+- Las decisiones de arquitectura nuevas se registran como ADR en `docs/adr/`.
+- Cada diagrama Mermaid de este documento se actualiza si la arquitectura cambia.
+- Claude Code trabaja en ramas y abre pull requests; una persona revisa y aprueba cada merge a `main`.
+
+---
+
+## 9. Plan de trabajo por módulos
+
+El desarrollo avanza por seis módulos en orden. Un módulo empieza cuando el anterior cumple su criterio de terminado. La puerta de latencia, al terminar M3, confirma que el dictado local es lo bastante rápido antes de construir la interfaz.
+
+```mermaid
+flowchart TB
+  M1["M1 · Repositorio y CI"]
+  M2["M2 · Núcleo"]
+  M3["M3 · Adaptadores de Windows"]
+  G1{"Puerta de latencia: ≤ 3 s en laptop sin GPU (RNF-01)"}
+  M4["M4 · Interfaz"]
+  M5["M5 · Pruebas de extremo a extremo"]
+  M6["M6 · Despliegue"]
+  G2{"MVP listo: criterios de aceptación cumplidos"}
+  M1 --> M2 --> M3 --> G1 --> M4 --> M5 --> M6 --> G2
+```
+
+| Módulo | Contenido | Requerimientos | Termina cuando |
+| --- | --- | --- | --- |
+| M1 · Repositorio y CI | Monorepo, workspace de Cargo, proyecto Tauri, `deny.toml`, plantillas de pull request y CI en Windows y macOS | RNF-06 | La CI pasa en Windows y macOS |
+| M2 · Núcleo | `dicta-core`: modelos, puertos, `DictationSession` con su máquina de estados y adaptadores falsos para pruebas | RF-01 (lógica), RF-10 (lógica), RNF-09 | Cobertura de 70 % o más en el núcleo |
+| M3 · Adaptadores de Windows | cpal, whisper-rs, portapapeles con restauración, enigo, atajo global y archivos JSON; CLI que graba, transcribe, pega y mide la latencia | RF-01 a RF-04, RNF-01, RNF-03, RNF-04, RNF-08 | La CLI cumple la puerta de latencia |
+| M4 · Interfaz | Píldora flotante, menú en la bandeja, ajustes, historial, diccionario personal, modo alternar, descarga del modelo y primer arranque | RF-05 a RF-11 | RF-05 a RF-11 se pueden probar a mano en Windows |
+| M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver y lista manual con las 4 apps del alcance | RNF-02, RNF-05 | Los criterios de "El MVP está terminado cuando" pasan |
+| M6 · Despliegue | Instalador NSIS firmado y publicación en GitHub Releases | RNF-07 | Una persona instala y dicta en menos de 3 minutos |
+
+Si al terminar M3 la latencia supera 3 s, se optimiza la configuración de whisper.cpp (hilos, VAD, cuantización) hasta cumplir RNF-01 antes de empezar M4.
+
+---
+
+## 10. Riesgos y mitigaciones
+
+| Riesgo | Mitigación |
+| --- | --- |
+| La transcripción tarda más de 3 s en laptops modestas | Modelo rápido cuantizado por defecto, VAD para recortar silencios y medición al terminar M3. |
+| Whisper inventa texto en silencios o ruido | VAD activado y descartar resultados de baja confianza. |
+| El pegado falla en apps que bloquean Ctrl+V o en ventanas de administrador | Método alterno de tecleo simulado con enigo; el texto siempre queda en el historial. |
+| SmartScreen o el antivirus marcan el instalador como sospechoso | Firmar el instalador con un certificado de firma de código antes de distribuirlo. |
+| El atajo choca con otra app | Atajo configurable y aviso si no se pudo registrar. |
+| Nombres propios y tecnicismos mal reconocidos | Diccionario personal (RF-11) y prompt inicial de Whisper con sus términos. |
+| macOS pide permisos de micrófono y Accesibilidad que el usuario puede negar | El primer arranque guía para concederlos y detecta si faltan (sección 7.1). |
+| Se mezcla código de plataforma en el núcleo | cargo-deny en la CI falla si `dicta-core` depende de crates de plataforma. |
+
+---
+
+## 11. Regla para lo que no está especificado
+
+Si una decisión no está en este documento, se toma la opción más simple que respete los principios (sección 1), el alcance (sección 2) y la arquitectura (sección 6). La decisión se registra como ADR en `docs/adr/`, con un archivo numerado (`0001-titulo-corto.md`) y tres secciones: Contexto, Decisión y Consecuencias.
