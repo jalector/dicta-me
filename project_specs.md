@@ -303,7 +303,7 @@ Ninguna pieza del stack bloquea macOS. Solo cambian la tecla de pegado, el insta
 
 ## 8. Desarrollo con Claude Code
 
-Claude Code construye dicta-me por módulos, en el orden de la sección 9. Cada requerimiento tiene un ID (RF-04, RNF-03) que se cita en ramas, commits, pull requests y nombres de pruebas.
+Claude Code construye dicta-me por módulos, en el orden de la sección 9. Cada requerimiento tiene un ID (RF-04, RNF-03) que se cita en ramas, commits, pull requests y nombres de pruebas. Las términos utilizados para programar deben ser en idioma inglés (nombre de archivos, funciones, variables, etc). 
 
 **Reglas:**
 
