@@ -1,0 +1,5 @@
+# Configuración de Cargo para todo el workspace.
+#
+# whisper-rs-sys genera sus bindings con bindgen al compilar, y bindgen necesita
+# libclang (LLVM). Los bindings que trae el crate se generaron en Linux y no
+# compilan con MSVC (ADR 0012).
