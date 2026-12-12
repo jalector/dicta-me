@@ -64,6 +64,17 @@ Se descartan:
 - Mediciones en la PC de desarrollo (Ryzen 7 5800X, 8 hilos, `--no-paste`, compilación release):
   - Antes de corregir las banderas de CMake (ADR 0012): mediana de 8.40 s, con whisper.cpp sin optimizar.
   - Después: mediana de 0.74 s, casi toda en la fase Transcribir.
-- Mediana en `windows-latest`: pendiente de la primera corrida del workflow en el PR de M3.
+- Primera corrida en `windows-latest` (4 hilos, con pegado), en el PR #6 de M3: **mediana de 2.85 s, la puerta pasa**.
+
+  | Corrida | Detener | Transcribir | Pegar | Total |
+  | --- | --- | --- | --- | --- |
+  | 1 | 0.00 s | 2.67 s | 0.25 s | 2.92 s |
+  | 2 | 0.00 s | 2.61 s | 0.25 s | 2.86 s |
+  | 3 | 0.00 s | 2.60 s | 0.25 s | 2.85 s |
+  | 4 | 0.00 s | 2.57 s | 0.25 s | 2.83 s |
+  | 5 | 0.00 s | 2.58 s | 0.25 s | 2.83 s |
+  | **Mediana** | 0.00 s | 2.60 s | 0.25 s | **2.85 s** |
+
+  El runner pudo usar el portapapeles y enviar Ctrl+V: la fase "Pegar" es la espera de 250 ms antes de restaurar. El margen es de 0.15 s. Un cambio que haga más lenta la transcripción puede tumbar la puerta.
 - El runner compartido tiene ruido. Si la puerta falla por poco, el workflow se lanza otra vez; dos fallos seguidos cuentan como fallo.
 - Si el runner no puede usar el portapapeles o enviar Ctrl+V, `bench` dice en qué fase falló. En ese caso el workflow usa `--no-paste`, y a la mediana se le suma la fase "Pegar" medida con `dictate` en la PC de desarrollo.
