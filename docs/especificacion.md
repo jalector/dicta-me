@@ -140,6 +140,7 @@ flowchart TB
     PIns["TextInserter"]
     PHot["HotkeyListener"]
     PRepo["SettingsRepository / HistoryRepository"]
+    PObs["SessionObserver"]
   end
   subgraph Adapters["Adaptadores: dicta-adapters y src-tauri"]
     AAudio["cpal: micrófono 16 kHz"]
@@ -147,22 +148,25 @@ flowchart TB
     AIns["Portapapeles + Ctrl+V con enigo"]
     AHot["tauri-plugin-global-shortcut"]
     ARepo["Archivos JSON en la carpeta de datos"]
+    AObs["Emisor de eventos de Tauri (src-tauri)"]
   end
   Pildora --> VM
   Bandeja --> VM
   Ajustes --> VM
   VM -- "comandos de Tauri" --> Session
-  Session -- "eventos de Tauri" --> VM
   Session --> PAudio
   Session --> PSTT
   Session --> PIns
   Session --> PHot
   Session --> PRepo
+  Session --> PObs
   AAudio -. implementa .-> PAudio
   ASTT -. implementa .-> PSTT
   AIns -. implementa .-> PIns
   AHot -. implementa .-> PHot
   ARepo -. implementa .-> PRepo
+  AObs -. implementa .-> PObs
+  AObs -- "eventos de Tauri" --> VM
 ```
 
 `main.rs` (en `src-tauri`) crea cada adaptador y lo inyecta en el núcleo. Las pruebas del núcleo usan adaptadores falsos.
@@ -173,10 +177,12 @@ flowchart TB
 stateDiagram-v2
   [*] --> Reposo
   Reposo --> Grabando: atajo presionado (RF-01)
-  Grabando --> Transcribiendo: atajo soltado
-  Transcribiendo --> Insertando: texto listo
+  Reposo --> Error: sin micrófono
+  Grabando --> Transcribiendo: atajo soltado o 5 minutos de grabación
+  Grabando --> Error: falla el micrófono
+  Transcribiendo --> Insertando: texto listo y guardado en historial
   Transcribiendo --> Error: sin voz o falla del modelo
-  Insertando --> Reposo: texto pegado y guardado en historial
+  Insertando --> Reposo: texto pegado
   Insertando --> Error: falla el pegado
   Error --> Reposo: aviso en la píldora; el texto queda en historial
   Reposo --> Pausado: pausar desde la bandeja (RF-06)
@@ -193,7 +199,7 @@ La sesión solo acepta el atajo en el estado Reposo, así que nunca graba mientr
 | Máquina de estados (State) | `DictationSession` | Evita estados imposibles, como grabar mientras se transcribe. |
 | Strategy | Motor de voz e inserción de texto | Cambiar entre modelo rápido o preciso, o entre pegar y teclear, desde ajustes. |
 | MVVM | Interfaz con React | Los componentes solo pintan; la lógica de pantalla vive en hooks que hacen de ViewModels y se prueban sin abrir ventanas. |
-| Observer (eventos de Tauri) | Núcleo → interfaz | La píldora y el historial reaccionan a eventos sin que el núcleo los conozca. |
+| Observer (puerto `SessionObserver`) | Núcleo → interfaz | El núcleo avisa cada cambio de estado y cada entrada nueva del historial por el puerto `SessionObserver`. Su adaptador emite eventos de Tauri, y la píldora y el historial reaccionan sin que el núcleo los conozca. |
 | Productor-consumidor | Audio y transcripción | Un hilo graba y envía el audio por un canal; otro transcribe. La interfaz nunca se congela. |
 | Inyección de dependencias | `main.rs` (raíz de composición) | Un solo lugar arma las piezas; las pruebas usan adaptadores falsos. |
 
@@ -201,13 +207,15 @@ La sesión solo acepta el atajo en el estado Reposo, así que nunca graba mientr
 
 Traits de Rust en `dicta-core`. Las firmas son la referencia; los tipos internos pueden afinarse sin cambiar su propósito.
 
+Todos los puertos exigen `Send`, porque los hilos de `DictationSession` son dueños de los adaptadores. Un adaptador que envuelve un recurso que no es `Send`, como `cpal::Stream`, lo abre en su propio hilo y se comunica con él por canales (ADR 0010).
+
 ```rust
-pub trait AudioSource {
+pub trait AudioSource: Send {
     fn start(&mut self) -> Result<(), CoreError>;
     fn stop(&mut self) -> Result<AudioBuffer, CoreError>; // PCM f32, 16 kHz, mono
 }
 
-pub trait Transcriber {
+pub trait Transcriber: Send {
     fn transcribe(
         &self,
         audio: &AudioBuffer,
@@ -216,11 +224,13 @@ pub trait Transcriber {
     ) -> Result<Transcript, CoreError>;
 }
 
-pub trait TextInserter {
+pub trait TextInserter: Send {
     fn insert(&self, text: &str) -> Result<(), CoreError>;
 }
 
-pub trait HotkeyListener {
+// Contrato: un solo Pressed por pulsación física y un solo Released al soltar.
+// El adaptador filtra la autorrepetición del teclado.
+pub trait HotkeyListener: Send {
     fn register(
         &mut self,
         hotkey: Hotkey,
@@ -228,14 +238,26 @@ pub trait HotkeyListener {
     ) -> Result<(), CoreError>;
 }
 
-pub trait SettingsRepository {
+pub trait SettingsRepository: Send {
+    // Contrato: si todavía no hay ajustes guardados, devuelve Settings::default().
     fn load(&self) -> Result<Settings, CoreError>;
     fn save(&self, settings: &Settings) -> Result<(), CoreError>;
 }
 
-pub trait HistoryRepository {
+pub trait HistoryRepository: Send {
     fn append(&self, entry: HistoryEntry) -> Result<(), CoreError>; // guarda máximo 20
     fn recent(&self, limit: usize) -> Result<Vec<HistoryEntry>, CoreError>;
+}
+
+// Salida hacia la interfaz (patrón Observer). Solo el hilo de control de la sesión
+// lo llama, así que los eventos llegan en orden.
+pub enum SessionEvent {
+    StateChanged(SessionState),
+    HistoryAdded(HistoryEntry),
+}
+
+pub trait SessionObserver: Send {
+    fn notify(&self, event: SessionEvent);
 }
 ```
 
@@ -337,9 +359,9 @@ flowchart TB
 | Módulo | Contenido | Requerimientos | Termina cuando |
 | --- | --- | --- | --- |
 | M1 · Repositorio y CI | Monorepo, workspace de Cargo, proyecto Tauri, `deny.toml`, plantillas de pull request y CI en Windows y macOS | RNF-06 | La CI pasa en Windows y macOS |
-| M2 · Núcleo | `dicta-core`: modelos, puertos, `DictationSession` con su máquina de estados y adaptadores falsos para pruebas | RF-01 (lógica), RF-10 (lógica), RNF-09 | Cobertura de 70 % o más en el núcleo |
+| M2 · Núcleo | `dicta-core`: modelos, puertos, `DictationSession` con su máquina de estados, lógica del diccionario personal y adaptadores falsos para pruebas | RF-01 (lógica), RF-10 (lógica), RF-11 (lógica), RNF-09 | Cobertura de 70 % o más en el núcleo, medida con cargo-llvm-cov en la CI |
 | M3 · Adaptadores de Windows | cpal, whisper-rs, portapapeles con restauración, enigo, atajo global y archivos JSON; CLI que graba, transcribe, pega y mide la latencia | RF-01 a RF-04, RNF-01, RNF-03, RNF-04, RNF-08 | La CLI cumple la puerta de latencia |
-| M4 · Interfaz | Píldora flotante, menú en la bandeja, ajustes, historial, diccionario personal, modo alternar, descarga del modelo y primer arranque | RF-05 a RF-11 | RF-05 a RF-11 se pueden probar a mano en Windows |
+| M4 · Interfaz | Píldora flotante, menú en la bandeja, ajustes, historial, pestaña del diccionario personal, modo alternar, descarga del modelo y primer arranque | RF-05 a RF-11 | RF-05 a RF-11 se pueden probar a mano en Windows |
 | M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver y lista manual con las 4 apps del alcance | RNF-02, RNF-05 | Los criterios de "El MVP está terminado cuando" pasan |
 | M6 · Despliegue | Instalador NSIS firmado y publicación en GitHub Releases | RNF-07 | Una persona instala y dicta en menos de 3 minutos |
 

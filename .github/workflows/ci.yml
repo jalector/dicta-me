@@ -76,6 +76,15 @@ jobs:
       - name: Pruebas de Rust
         run: cargo test --workspace
 
+      # Mide solo el código de src/: cargo-llvm-cov excluye tests/ (ADR 0008).
+      - name: Instalar cargo-llvm-cov
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov@0.9.4
+
+      - name: Cobertura de dicta-core (70 % de líneas)
+        run: cargo llvm-cov -p dicta-core --fail-under-lines 70
+
       - name: Instalar cargo-deny
         uses: taiki-e/install-action@v2
         with:
