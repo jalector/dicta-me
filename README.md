@@ -17,7 +17,13 @@ Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Ins
 1. [rustup](https://rustup.rs/) con el toolchain MSVC (la opción por defecto en Windows).
 2. [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) con la carga de trabajo "Desarrollo para el escritorio con C++".
 3. [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Ya viene instalado en Windows 11; en Windows 10 puede hacer falta instalarlo.
-4. [Node.js 24](https://nodejs.org/).
+4. Node.js `24.24.0` exacto, la versión de `.node-version`. Con una versión anterior, las pruebas de la interfaz no corren. Instálalo con [nvm-windows](https://github.com/coreybutler/nvm-windows):
+
+   ```bash
+   nvm install 24.24.0
+   nvm use 24.24.0
+   ```
+
 5. pnpm, activado con Corepack:
 
    ```bash
@@ -30,6 +36,12 @@ Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Ins
    cargo install --locked cargo-deny
    ```
 
+7. cargo-llvm-cov, para medir la cobertura del núcleo. rustup instala el componente `llvm-tools-preview` que necesita, porque está en `rust-toolchain.toml`:
+
+   ```bash
+   cargo install --locked cargo-llvm-cov --version 0.9.4
+   ```
+
 ### macOS
 
 1. Xcode Command Line Tools:
@@ -39,7 +51,13 @@ Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Ins
    ```
 
 2. [rustup](https://rustup.rs/).
-3. [Node.js 24](https://nodejs.org/).
+3. Node.js `24.24.0` exacto, la versión de `.node-version`. Con una versión anterior, las pruebas de la interfaz no corren. Instálalo con [nvm](https://github.com/nvm-sh/nvm):
+
+   ```bash
+   nvm install 24.24.0
+   nvm use 24.24.0
+   ```
+
 4. pnpm, activado con Corepack:
 
    ```bash
@@ -52,13 +70,20 @@ Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Ins
    cargo install --locked cargo-deny
    ```
 
+6. cargo-llvm-cov, para medir la cobertura del núcleo. rustup instala el componente `llvm-tools-preview` que necesita, porque está en `rust-toolchain.toml`:
+
+   ```bash
+   cargo install --locked cargo-llvm-cov --version 0.9.4
+   ```
+
 ### Comprobar la instalación
 
 ```bash
 rustup --version
 cargo --version
 cargo deny --version
-node --version
+cargo llvm-cov --version   # cargo-llvm-cov 0.9.4
+node --version   # v24.24.0
 pnpm --version
 ```
 
@@ -75,6 +100,7 @@ pnpm --dir apps/desktop build
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo llvm-cov -p dicta-core --fail-under-lines 70
 cargo deny check
 
 # Interfaz y app (desde la raíz)

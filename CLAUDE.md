@@ -38,8 +38,11 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 
 - Identificadores y código en inglés; comentarios, documentación y textos de la interfaz en español.
 - Commits en español con Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`) y los IDs que cubren, por ejemplo `feat(core): máquina de estados de la sesión [RF-01]`.
-- Ramas: `tipo/id-descripcion`, por ejemplo `feat/rf-04-pegado-cursor`.
+- Ramas (ADR 0007):
+  - `spec-NN-slug` para implementar un spec de `specs/`, por ejemplo `spec-02-nucleo`. La crea `/spec-impl`.
+  - `tipo/id-descripcion` para cambios fuera de un spec, por ejemplo `docs/rnf-06-spec-01-implementado` o `feat/rf-04-pegado-cursor`.
 - Nombres de pruebas con el ID: `rf04_restores_clipboard_after_paste`.
+- Las pruebas de `dicta-core` viven en `crates/dicta-core/tests/`, y `crates/dicta-core/src/` no lleva `#[cfg(test)]`. Así la cobertura mide solo código de producción (ADR 0008).
 - Trabaja en ramas y abre pull requests. No hagas merge a `master`: lo aprueba una persona.
 
 ## Comandos
@@ -57,6 +60,7 @@ pnpm --dir apps/desktop build
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo llvm-cov -p dicta-core --fail-under-lines 70
 cargo deny check
 
 # Interfaz y app (desde la raíz)
