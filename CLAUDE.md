@@ -7,7 +7,7 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 ## Stack
 
 - Núcleo: Rust, crate `crates/dicta-core` (dominio, puertos y máquina de estados).
-- Adaptadores: `crates/dicta-adapters` (cpal, whisper-rs/whisper.cpp, enigo, archivos JSON) y `apps/desktop/src-tauri` (atajo global, portapapeles, comandos y eventos).
+- Adaptadores: `crates/dicta-adapters` (cpal, whisper-rs/whisper.cpp, portapapeles con arboard, enigo, archivos JSON) y `apps/desktop/src-tauri` (atajo global, comandos y eventos).
 - Interfaz: Tauri 2 + React + TypeScript con Vite, en `apps/desktop/src`. Gestor de paquetes: pnpm.
 - Pruebas: cargo test, Vitest, WebdriverIO + tauri-driver.
 
@@ -21,7 +21,7 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 ## Reglas de arquitectura
 
 - Arquitectura hexagonal: toda entrada y salida (audio, voz a texto, pegado, atajo, almacenamiento) pasa por un trait de `dicta-core` con su adaptador.
-- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, whisper-rs). `deny.toml` y cargo-deny lo hacen cumplir.
+- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, arboard, whisper-rs). `deny.toml` y cargo-deny lo hacen cumplir.
 - `apps/desktop/src-tauri/src/main.rs` es la raíz de composición: crea los adaptadores y los inyecta en el núcleo.
 - La interfaz nunca llama a librerías de sistema: usa comandos de Tauri y escucha eventos.
 - La transcripción corre en un hilo aparte; la interfaz nunca se bloquea.

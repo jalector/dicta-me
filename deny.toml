@@ -43,6 +43,7 @@ deny = [
   { crate = "tauri", wrappers = ["dicta-desktop"] },
   { crate = "cpal", wrappers = ["dicta-adapters"] },
   { crate = "enigo", wrappers = ["dicta-adapters"] },
+  { crate = "arboard", wrappers = ["dicta-adapters"] },
   { crate = "whisper-rs", wrappers = ["dicta-adapters"] },
 ]
 

@@ -146,7 +146,7 @@ flowchart TB
   subgraph Adapters["Adaptadores: dicta-adapters y src-tauri"]
     AAudio["cpal: micrófono 16 kHz"]
     ASTT["whisper-rs: whisper.cpp local"]
-    AIns["Portapapeles + Ctrl+V con enigo"]
+    AIns["Portapapeles con arboard + Ctrl+V con enigo"]
     AHot["tauri-plugin-global-shortcut"]
     ARepo["Archivos JSON en la carpeta de datos"]
     AObs["Emisor de eventos de Tauri (src-tauri)"]
@@ -271,7 +271,7 @@ dicta-me/
   deny.toml              # reglas de cargo-deny (dicta-core sin crates de plataforma)
   crates/
     dicta-core/          # dominio, puertos (traits), DictationSession; sin crates de plataforma
-    dicta-adapters/      # cpal, whisper-rs, enigo, archivos JSON
+    dicta-adapters/      # cpal, whisper-rs, arboard, enigo, archivos JSON
   apps/
     desktop/             # una sola app de Tauri para Windows y macOS
       src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri
@@ -297,7 +297,7 @@ El núcleo va en Rust y la interfaz en Tauri 2 con React. Todo compila hoy para 
 | Detección de voz | VAD Silero de whisper.cpp, con el modelo `ggml-silero-v6.2.0.bin` | Recorta silencios y evita texto inventado en las pausas (ADR 0013). |
 | Audio | [cpal](https://docs.rs/crate/cpal/latest) | Un solo crate para WASAPI en Windows y Core Audio en macOS. |
 | Atajo global | [tauri-plugin-global-shortcut](https://v2.tauri.app/plugin/global-shortcut/) | Plugin oficial de Tauri; distingue presionar y soltar, y funciona en Windows y macOS. |
-| Inserción de texto | Plugin de portapapeles de Tauri + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. Teclear con enigo queda como método alterno. |
+| Inserción de texto | Portapapeles con arboard + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. arboard es la librería que usa el plugin de portapapeles de Tauri, y deja pegar sin Tauri (ADR 0014). Teclear con enigo queda como método alterno. |
 | Ajustes e historial | serde + archivos JSON en la carpeta de datos de la app | No necesita base de datos. |
 | Pruebas | cargo test, Vitest, WebdriverIO + tauri-driver | Cubren el núcleo, la interfaz y el flujo de extremo a extremo. |
 | Calidad | clippy, rustfmt, cargo-deny, ESLint, Prettier, TypeScript estricto | Reglas que se ejecutan antes de cada pull request. |
@@ -332,7 +332,7 @@ Claude Code construye dicta-me por módulos, en el orden de la sección 9. Cada 
 
 **Reglas:**
 
-- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, whisper-rs). cargo-deny lo comprueba en la CI.
+- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, arboard, whisper-rs). cargo-deny lo comprueba en la CI.
 - Cada pull request cita los IDs que cubre, incluye pruebas y pasa clippy, cargo test, cargo-deny, ESLint y Vitest.
 - Las decisiones de arquitectura nuevas se registran como ADR en `docs/adr/`.
 - Cada diagrama Mermaid de este documento se actualiza si la arquitectura cambia.
