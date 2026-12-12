@@ -26,6 +26,7 @@ Además, whisper-rs y whisper-rs-sys se publican con licencia Unlicense, que `de
 - clang-sys encuentra libclang en la carpeta por defecto de LLVM (`C:\Program Files\LLVM\bin`), sin variables de entorno.
 - `.cargo/config.toml` documenta esta dependencia para quien compile el workspace.
 - El `Cargo.toml` raíz pone `opt-level = 3` para `whisper-rs` y `whisper-rs-sys` en el perfil dev. Así CMake compila whisper.cpp optimizado también en `cargo build` y `tauri dev`.
+- `.cargo/config.toml` define `CMAKE_C_FLAGS_RELEASE` y `CMAKE_CXX_FLAGS_RELEASE` como `-O2 -DNDEBUG`. Con el generador de Visual Studio, el crate `cmake` sobrescribe esas variables sin `/O2` cuando `CMAKE_BUILD_TYPE` es `Release`, y en `cargo build --release` whisper.cpp queda sin optimizar: 8.4 s en vez de 0.74 s para transcribir el audio fijo en la PC de desarrollo. whisper-rs-sys pasa a CMake las variables `CMAKE_*` del entorno, y el crate `cmake` no sobrescribe las que ya están definidas. MSVC y clang aceptan las dos banderas.
 - `deny.toml` permite `Unlicense`: es una dedicación al dominio público, compatible con distribuir dicta-me bajo MIT (ADR 0002).
 
 Se descartan:
@@ -39,3 +40,5 @@ Se descartan:
 - Los runners `windows-latest` y `macos-latest` de GitHub ya traen CMake, LLVM y clang. La CI no cambia.
 - La primera compilación de whisper.cpp tarda alrededor de un minuto. `Swatinem/rust-cache` la guarda en la CI.
 - Los bindings siempre corresponden a la versión de whisper.cpp que trae whisper-rs-sys, fijada en `Cargo.lock`.
+- Las banderas de `.cargo/config.toml` aplican a todo el workspace. En macOS, el nivel de optimización de whisper.cpp en Release baja de `-O3` (el valor por defecto de CMake) a `-O2`.
+- Si una versión nueva de whisper-rs-sys o del crate `cmake` corrige la sobrescritura, las dos variables se pueden quitar en un PR propio, midiendo con `dicta-cli bench`.

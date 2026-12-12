@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/dicta-core", "crates/dicta-adapters", "apps/desktop/src-tauri"]
+members = [
+  "crates/dicta-core",
+  "crates/dicta-adapters",
+  "crates/dicta-cli",
+  "apps/desktop/src-tauri",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,7 +17,4 @@ publish = false
 # `cargo build` y `tauri dev` lo compilan en Debug y transcriben varias veces
 # más lento (ADR 0012).
 [profile.dev.package.whisper-rs]
-opt-level = 3
-
-[profile.dev.package.whisper-rs-sys]
 opt-level = 3

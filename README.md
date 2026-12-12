@@ -4,7 +4,7 @@ Aplicación de escritorio de dictado por voz. Mantienes un atajo de teclado (Ctr
 
 - Plataformas: Windows 10 y 11 de 64 bits en el MVP; macOS en la siguiente fase. No hay versión para móviles.
 - Idioma: español.
-- Stack: núcleo en Rust y app de escritorio con Tauri 2 + React + TypeScript.
+- Stack: núcleo en Rust, CLI de medición `dicta-cli` y app de escritorio con Tauri 2 + React + TypeScript.
 
 La especificación completa está en [`docs/especificacion.md`](docs/especificacion.md) y las decisiones de arquitectura en [`docs/adr/`](docs/adr/).
 
@@ -162,7 +162,16 @@ pnpm --dir apps/desktop lint
 pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev
 pnpm --dir apps/desktop tauri build
+
+# CLI de medición (desde la raíz; necesita los modelos, ver "Modelos" en el README)
+cargo run --release -p dicta-cli -- bench --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav --no-paste
+cargo run --release -p dicta-cli -- dictate
+cargo test -p dicta-adapters -- --ignored   # micrófono, escritorio y modelos
 ```
+
+`dicta-cli bench` dicta el audio fijo 5 veces, después de una corrida de calentamiento, e imprime la latencia de cada fase. Termina con código 1 si la mediana pasa de 3 s (RNF-01). `--no-paste` evita pegar el texto en la terminal.
+
+`dicta-cli dictate` cuenta 3 segundos para que cambies a la ventana donde quieres el texto (por ejemplo, Bloc de notas), graba 10 s con el micrófono y pega ahí lo que dictaste.
 
 ## Licencia
 

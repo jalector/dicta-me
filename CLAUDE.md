@@ -8,6 +8,7 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 
 - Núcleo: Rust, crate `crates/dicta-core` (dominio, puertos y máquina de estados).
 - Adaptadores: `crates/dicta-adapters` (cpal, whisper-rs/whisper.cpp, portapapeles con arboard, enigo, archivos JSON) y `apps/desktop/src-tauri` (atajo global, comandos y eventos).
+- CLI de medición: `crates/dicta-cli`, una segunda raíz de composición que dicta con los adaptadores reales y mide la latencia (RNF-01).
 - Interfaz: Tauri 2 + React + TypeScript con Vite, en `apps/desktop/src`. Gestor de paquetes: pnpm.
 - Pruebas: cargo test, Vitest, WebdriverIO + tauri-driver.
 
@@ -68,6 +69,11 @@ pnpm --dir apps/desktop lint
 pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev
 pnpm --dir apps/desktop tauri build
+
+# CLI de medición (desde la raíz; necesita los modelos, ver "Modelos" en el README)
+cargo run --release -p dicta-cli -- bench --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav --no-paste
+cargo run --release -p dicta-cli -- dictate
+cargo test -p dicta-adapters -- --ignored   # micrófono, escritorio y modelos
 ```
 
 ## Definición de terminado de cada cambio
