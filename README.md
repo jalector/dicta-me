@@ -104,6 +104,43 @@ cmake --version
 clang --version   # Windows: LLVM; macOS: Xcode Command Line Tools
 ```
 
+## Modelos
+
+La app transcribe con whisper.cpp, sin internet. Necesita dos archivos en la carpeta `models/` de su carpeta de datos:
+
+- Windows: `%APPDATA%\io.github.jalector.dictame\models\`
+- macOS: `~/Library/Application Support/io.github.jalector.dictame/models/`
+
+| Archivo | Uso | URL de descarga | Bytes | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `ggml-base-q5_1.bin` | Modelo rápido (por defecto) | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin | 59 707 625 | `422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898` |
+| `ggml-small-q5_1.bin` | Modelo preciso (opcional) | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin | 190 085 487 | `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb` |
+| `ggml-silero-v6.2.0.bin` | Detección de voz (VAD Silero) | https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin | 885 098 | `2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987` |
+
+En M3 se bajan a mano. A partir de M4, la app los descarga en el primer arranque (RF-08).
+
+Windows (PowerShell):
+
+```powershell
+$models = "$env:APPDATA\io.github.jalector.dictame\models"
+New-Item -ItemType Directory -Force $models | Out-Null
+Invoke-WebRequest https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin -OutFile "$models\ggml-base-q5_1.bin"
+Invoke-WebRequest https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin -OutFile "$models\ggml-silero-v6.2.0.bin"
+Get-FileHash "$models\*.bin" -Algorithm SHA256
+```
+
+macOS:
+
+```bash
+models="$HOME/Library/Application Support/io.github.jalector.dictame/models"
+mkdir -p "$models"
+curl -L -o "$models/ggml-base-q5_1.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+curl -L -o "$models/ggml-silero-v6.2.0.bin" https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+shasum -a 256 "$models"/*.bin
+```
+
+Compara cada hash con la tabla. Si no coincide, borra el archivo y vuelve a bajarlo. Para el modelo preciso, repite el comando con `ggml-small-q5_1.bin`.
+
 ## Comandos
 
 `pnpm --dir apps/desktop build` va antes de los comandos de Cargo: la app de Tauri no compila sin la carpeta `apps/desktop/dist/`.

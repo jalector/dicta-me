@@ -9,3 +9,6 @@ publish.workspace = true
 [dependencies]
 dicta-core = { path = "../dicta-core" }
 whisper-rs = "0.16.0"
+
+[dev-dependencies]
+hound = "3.5.1"

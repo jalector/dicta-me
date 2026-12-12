@@ -59,7 +59,7 @@ Los once requerimientos son imprescindibles para el MVP.
 | RF-05 | Indicador de estado | Una píldora flotante muestra: escuchando, transcribiendo, listo o error. |
 | RF-06 | Icono en la bandeja | Menú con: pausar/activar, historial, ajustes y salir. |
 | RF-07 | Ajustes | Cambiar atajo, micrófono, modelo (rápido por defecto, o preciso) y modo (mantener o alternar). Se guardan entre sesiones. |
-| RF-08 | Descarga del modelo | En el primer arranque descarga el modelo elegido con barra de progreso y verifica su hash SHA-256. Después ya no necesita internet. |
+| RF-08 | Descarga del modelo | En el primer arranque descarga el modelo elegido y el modelo del VAD con barra de progreso, y verifica el hash SHA-256 de cada uno. Después ya no necesita internet. |
 | RF-09 | Historial | Guarda los últimos 20 textos (nunca el audio) con botón para copiar cada uno. |
 | RF-10 | Modo alternar | Opción de pulsar el atajo una vez para empezar y otra para terminar, en lugar de mantenerlo. |
 | RF-11 | Diccionario personal | Lista de reemplazos que se aplica al texto antes de pegarlo (por ejemplo, "punto y aparte" → salto de línea, o un nombre propio mal reconocido → el correcto). Sus términos también se pasan a Whisper como prompt inicial. |
@@ -70,8 +70,9 @@ Los once requerimientos son imprescindibles para el MVP.
 | --- | --- | --- |
 | Rápido (por defecto) | `ggml-base-q5_1.bin`, multilingüe | 60 MB |
 | Preciso | `ggml-small-q5_1.bin`, multilingüe | 190 MB |
+| Detección de voz (siempre) | `ggml-silero-v6.2.0.bin`, VAD Silero | 1 MB |
 
-Los modelos se descargan del repositorio oficial de modelos de whisper.cpp en Hugging Face y se guardan en la carpeta de datos de la app.
+Los modelos de voz se descargan del repositorio oficial de modelos de whisper.cpp en Hugging Face, y el del VAD del repositorio `ggml-org/whisper-vad`. Se guardan en la carpeta `models/` de la carpeta de datos de la app (ADR 0013).
 
 ---
 
@@ -293,7 +294,7 @@ El núcleo va en Rust y la interfaz en Tauri 2 con React. Todo compila hoy para 
 | Interfaz | [Tauri 2](https://v2.tauri.app/) + React + TypeScript (Vite) | Un mismo proyecto genera la app para Windows y macOS, con instaladores pequeños. |
 | Gestor de paquetes JS | pnpm | Instalaciones rápidas y reproducibles. |
 | Voz a texto | [whisper-rs](https://docs.rs/crate/whisper-rs/latest) sobre [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | whisper.cpp corre en Windows y macOS, con aceleración Metal y Core ML en Mac con Apple Silicon. |
-| Detección de voz | VAD de whisper.cpp | Recorta silencios y evita texto inventado en las pausas. |
+| Detección de voz | VAD Silero de whisper.cpp, con el modelo `ggml-silero-v6.2.0.bin` | Recorta silencios y evita texto inventado en las pausas (ADR 0013). |
 | Audio | [cpal](https://docs.rs/crate/cpal/latest) | Un solo crate para WASAPI en Windows y Core Audio en macOS. |
 | Atajo global | [tauri-plugin-global-shortcut](https://v2.tauri.app/plugin/global-shortcut/) | Plugin oficial de Tauri; distingue presionar y soltar, y funciona en Windows y macOS. |
 | Inserción de texto | Plugin de portapapeles de Tauri + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. Teclear con enigo queda como método alterno. |

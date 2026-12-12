@@ -1,9 +1,7 @@
 //! Adaptadores de dicta-me: implementan los puertos de `dicta-core`.
 //!
-//! Vacío en M1. Los adaptadores de cpal, whisper-rs, enigo y archivos JSON llegan en M3.
+//! Cada módulo envuelve una librería de plataforma o el sistema de archivos:
+//! whisper-rs para la voz a texto y los nombres y carpetas de los modelos.
 
-// Marca la dependencia como usada mientras el crate está vacío; evita el aviso
-// `cargo::unused_dependencies`. Se borra en M3, cuando haya adaptadores reales.
-use dicta_core as _;
-// Igual para whisper-rs hasta que el paso 2 de SPEC 03 cree `WhisperTranscriber`.
-use whisper_rs as _;
+pub mod models;
+pub mod whisper;
