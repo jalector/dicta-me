@@ -1,6 +1,6 @@
 # SPEC 01 — M1 · Repositorio y CI
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** ninguna
 > **Fecha:** 2026-12-11
 > **Requerimientos:** RNF-06
@@ -184,20 +184,20 @@ La persona revisa y hace el merge del PR. Claude no hace merge.
 
 ## 5. Criterios de aceptación
 
-- [ ] `docs/especificacion.md` existe con el contenido de `project_specs.md`, y `project_specs.md` ya no está en la raíz.
-- [ ] Ni `CLAUDE.md` ni `docs/especificacion.md` mencionan una rama `main`.
-- [ ] `LICENSE` contiene la licencia MIT y la sección 7 de la especificación la menciona.
-- [ ] `README.md` lista los prerrequisitos de Windows y de macOS y los comandos de `CLAUDE.md`.
-- [ ] `rust-toolchain.toml`, `.node-version` y `packageManager` fijan versiones exactas, no rangos ni canales.
-- [ ] En un clon limpio en Windows, después de `pnpm --dir apps/desktop install` y `pnpm --dir apps/desktop build`, pasan `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` y `cargo deny check`.
-- [ ] Agregar `cpal` como dependencia de `dicta-core` hace fallar `cargo deny check bans` (comprobado a mano, sin commit).
-- [ ] `pnpm --dir apps/desktop lint` y `pnpm --dir apps/desktop test` pasan sin advertencias, con las tres pruebas `rnf06_*` de Vitest.
-- [ ] `pnpm --dir apps/desktop tauri dev` abre una ventana titulada "dicta-me" que muestra "Núcleo v0.1.0".
-- [ ] `tauri.conf.json` tiene `"identifier": "io.github.jalector.dictame"`.
-- [ ] `apps/desktop/src-tauri/src` contiene `main.rs` y no contiene `lib.rs`.
-- [ ] El PR de M1 usa la plantilla y muestra `ci (windows-latest)` y `ci (macos-latest)` en verde.
-- [ ] `master` exige PR y las dos revisiones de CI, con 0 aprobaciones, también para administradores.
-- [ ] `docs/adr/` contiene los ADR `0001` a `0006`, cada uno con las secciones Contexto, Decisión y Consecuencias.
+- [x] `docs/especificacion.md` existe con el contenido de `project_specs.md`, y `project_specs.md` ya no está en la raíz.
+- [x] Ni `CLAUDE.md` ni `docs/especificacion.md` mencionan una rama `main`.
+- [x] `LICENSE` contiene la licencia MIT y la sección 7 de la especificación la menciona.
+- [x] `README.md` lista los prerrequisitos de Windows y de macOS y los comandos de `CLAUDE.md`.
+- [x] `rust-toolchain.toml`, `.node-version` y `packageManager` fijan versiones exactas, no rangos ni canales.
+- [x] En un clon limpio en Windows, después de `pnpm --dir apps/desktop install` y `pnpm --dir apps/desktop build`, pasan `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` y `cargo deny check`.
+- [x] Agregar `cpal` como dependencia de `dicta-core` hace fallar `cargo deny check bans` (comprobado a mano, sin commit).
+- [x] `pnpm --dir apps/desktop lint` y `pnpm --dir apps/desktop test` pasan sin advertencias, con las tres pruebas `rnf06_*` de Vitest.
+- [x] `pnpm --dir apps/desktop tauri dev` abre una ventana titulada "dicta-me" que muestra "Núcleo v0.1.0".
+- [x] `tauri.conf.json` tiene `"identifier": "io.github.jalector.dictame"`.
+- [x] `apps/desktop/src-tauri/src` contiene `main.rs` y no contiene `lib.rs`.
+- [x] El PR de M1 usa la plantilla y muestra `ci (windows-latest)` y `ci (macos-latest)` en verde.
+- [x] `master` exige PR y las dos revisiones de CI, con 0 aprobaciones, también para administradores.
+- [x] `docs/adr/` contiene los ADR `0001` a `0006`, cada uno con las secciones Contexto, Decisión y Consecuencias.
 
 ## 6. Decisiones
 
