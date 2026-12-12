@@ -1,6 +1,6 @@
 # SPEC 02 — M2 · Núcleo
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-11
 > **Requerimientos:** RF-01 (lógica), RF-10 (lógica), RF-11 (lógica), RNF-09
