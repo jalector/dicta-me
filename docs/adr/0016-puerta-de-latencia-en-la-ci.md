@@ -41,7 +41,13 @@ RNF-01 pide que el texto se inserte en 3 s o menos para 10 s de audio, con el mo
 
 **Audio fijo.** `crates/dicta-adapters/tests/fixtures/quijote-10s.wav`: 10 s de *Don Quijote de la Mancha*, capítulo 1, desde "En un lugar de la Mancha", en una lectura de LibriVox de dominio público. Su `README.md` da el origen y el comando que lo generó.
 
-**Máquina.** La puerta se mide en la CI, en un runner `windows-latest` de 4 vCPU sin GPU, con el workflow `latency.yml` (paso 7 de SPEC 03).
+**Máquina.** La puerta se mide en la CI, en un runner `windows-latest` de 4 vCPU sin GPU, con el workflow `.github/workflows/latency.yml`:
+
+- Se lanza a mano (`workflow_dispatch`) y en cada `pull_request` hacia `master` que cambia `crates/dicta-adapters/**`, `crates/dicta-cli/**`, `Cargo.lock` o el propio workflow.
+- Tiene un solo job, `latency (windows-latest)`. No es un check obligatorio en la protección de `master`: hacerlo obligatorio cambiaría el ADR 0006 y alargaría los PR de la interfaz.
+- Guarda los modelos en la caché de GitHub con una clave que incluye sus SHA-256. Si no están en caché, baja el modelo rápido y el VAD de Hugging Face, y siempre comprueba su SHA-256.
+- Corre `cargo run --release -p dicta-cli -- bench` con el audio fijo, `--runs 5`, `--expect "en un lugar de la mancha"` y `--summary "$GITHUB_STEP_SUMMARY"`, así que la tabla queda en el resumen del job.
+- No usa `--no-paste`: la medición incluye el pegado.
 
 Se descartan:
 
@@ -58,4 +64,6 @@ Se descartan:
 - Mediciones en la PC de desarrollo (Ryzen 7 5800X, 8 hilos, `--no-paste`, compilación release):
   - Antes de corregir las banderas de CMake (ADR 0012): mediana de 8.40 s, con whisper.cpp sin optimizar.
   - Después: mediana de 0.74 s, casi toda en la fase Transcribir.
-- La medición en `windows-latest` y su mediana se agregan a este ADR con el workflow de latencia.
+- Mediana en `windows-latest`: pendiente de la primera corrida del workflow en el PR de M3.
+- El runner compartido tiene ruido. Si la puerta falla por poco, el workflow se lanza otra vez; dos fallos seguidos cuentan como fallo.
+- Si el runner no puede usar el portapapeles o enviar Ctrl+V, `bench` dice en qué fase falló. En ese caso el workflow usa `--no-paste`, y a la mediana se le suma la fase "Pegar" medida con `dictate` en la PC de desarrollo.

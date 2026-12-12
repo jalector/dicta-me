@@ -1,0 +1,85 @@
+# Puerta de latencia de dicta-me (RNF-01, ADR 0016).
+#
+# Dicta el audio fijo de 10 s con `dicta-cli bench` en un runner `windows-latest`
+# de 4 vCPU sin GPU, con el modelo rápido. Pasa si la mediana de 5 corridas, después
+# de una de calentamiento, es de 3 s o menos. La medición incluye el pegado.
+#
+# No es un check obligatorio en la protección de `master` (ADR 0006).
+name: Latencia
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    paths:
+      - "crates/dicta-adapters/**"
+      - "crates/dicta-cli/**"
+      - "Cargo.lock"
+      - ".github/workflows/latency.yml"
+
+# Cancela las corridas anteriores de la misma rama.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MODELS_DIR: .models
+  # Mismos archivos y hashes que la sección "Modelos" del README.
+  MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+  MODEL_SHA256: 422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898
+  VAD_URL: https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+  VAD_SHA256: 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987
+
+jobs:
+  latency:
+    name: latency (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Rust según rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Caché de Rust
+        uses: Swatinem/rust-cache@v2
+
+      - name: Caché de los modelos
+        id: models
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.MODELS_DIR }}
+          key: whisper-models-${{ env.MODEL_SHA256 }}-${{ env.VAD_SHA256 }}
+
+      - name: Descargar los modelos
+        if: steps.models.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$MODELS_DIR"
+          curl -fsSL --retry 3 -o "$MODELS_DIR/ggml-base-q5_1.bin" "$MODEL_URL"
+          curl -fsSL --retry 3 -o "$MODELS_DIR/ggml-silero-v6.2.0.bin" "$VAD_URL"
+
+      - name: Comprobar el SHA-256 de los modelos
+        run: |
+          echo "$MODEL_SHA256  $MODELS_DIR/ggml-base-q5_1.bin" | sha256sum --check
+          echo "$VAD_SHA256  $MODELS_DIR/ggml-silero-v6.2.0.bin" | sha256sum --check
+
+      - name: Medir la latencia (dicta-cli bench)
+        run: >
+          cargo run --release -p dicta-cli -- bench
+          --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav
+          --runs 5
+          --model "$MODELS_DIR/ggml-base-q5_1.bin"
+          --vad-model "$MODELS_DIR/ggml-silero-v6.2.0.bin"
+          --expect "en un lugar de la mancha"
+          --summary "$GITHUB_STEP_SUMMARY"

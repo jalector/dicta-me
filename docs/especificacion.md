@@ -364,7 +364,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | M1 · Repositorio y CI | Monorepo, workspace de Cargo, proyecto Tauri, `deny.toml`, plantillas de pull request y CI en Windows y macOS | RNF-06 | La CI pasa en Windows y macOS |
 | M2 · Núcleo | `dicta-core`: modelos, puertos, `DictationSession` con su máquina de estados, lógica del diccionario personal y adaptadores falsos para pruebas | RF-01 (lógica), RF-10 (lógica), RF-11 (lógica), RNF-09 | Cobertura de 70 % o más en el núcleo, medida con cargo-llvm-cov en la CI |
-| M3 · Adaptadores de Windows | cpal, whisper-rs, portapapeles con restauración, enigo, atajo global y archivos JSON; CLI `dicta-cli` que graba, transcribe, pega y mide la latencia | RF-01 a RF-04, RNF-01, RNF-03, RNF-04, RNF-08 | La CLI cumple la puerta de latencia |
+| M3 · Adaptadores de Windows | cpal, whisper-rs, portapapeles con restauración, enigo, atajo global y archivos JSON; CLI `dicta-cli` que graba, transcribe, pega y mide la latencia | RF-01 a RF-04, RNF-01, RNF-03, RNF-04, RNF-08 | La CLI cumple la puerta de latencia en el workflow `latency (windows-latest)`: mediana de 5 corridas de 3 s o menos |
 | M4 · Interfaz | Píldora flotante, menú en la bandeja, ajustes, historial, pestaña del diccionario personal, modo alternar, descarga del modelo y primer arranque | RF-05 a RF-11 | RF-05 a RF-11 se pueden probar a mano en Windows |
 | M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver y lista manual con las 4 apps del alcance | RNF-02, RNF-05 | Los criterios de "El MVP está terminado cuando" pasan |
 | M6 · Despliegue | Instalador NSIS firmado y publicación en GitHub Releases | RNF-07 | Una persona instala y dicta en menos de 3 minutos |
