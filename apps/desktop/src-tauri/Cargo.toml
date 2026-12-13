@@ -13,3 +13,6 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 dicta-core = { path = "../../../crates/dicta-core" }
 tauri-plugin-global-shortcut = "2.4.1"
+dicta-adapters = { path = "../../../crates/dicta-adapters" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"

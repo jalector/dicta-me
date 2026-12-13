@@ -47,8 +47,9 @@ impl HotkeyListener for TauriHotkeyListener {
                 }
             })
             .map_err(|e| {
+                // `CoreError::Hotkey` ya antepone "No se pudo registrar el atajo".
                 CoreError::Hotkey(format!(
-                    "no se pudo registrar el atajo {}; puede que otra app lo esté usando: {e}",
+                    "{}. Puede que otra app lo esté usando ({e})",
                     hotkey.0
                 ))
             })?;
@@ -70,7 +71,7 @@ impl Drop for TauriHotkeyListener {
 /// Acepta los modificadores `Ctrl`, `Alt`, `Shift` y `Win`, sin distinguir
 /// mayúsculas, y una tecla final con los nombres del plugin (`Space`, `A`, `F1`…).
 pub fn to_plugin_shortcut(hotkey: &Hotkey) -> Result<Shortcut, CoreError> {
-    let invalid = || CoreError::Hotkey(format!("no se entiende el atajo «{}»", hotkey.0));
+    let invalid = || CoreError::Hotkey(format!("no se entiende «{}»", hotkey.0));
     let mut tokens: Vec<&str> = hotkey.0.split('+').map(str::trim).collect();
     let key = tokens.pop().filter(|k| !k.is_empty()).ok_or_else(invalid)?;
 

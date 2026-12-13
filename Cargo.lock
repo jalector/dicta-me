@@ -843,7 +843,10 @@ version = "0.1.0"
 name = "dicta-desktop"
 version = "0.1.0"
 dependencies = [
+ "dicta-adapters",
  "dicta-core",
+ "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",
