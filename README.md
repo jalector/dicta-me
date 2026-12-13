@@ -4,7 +4,7 @@ Aplicación de escritorio de dictado por voz. Mantienes un atajo de teclado (Ctr
 
 - Plataformas: Windows 10 y 11 de 64 bits en el MVP; macOS en la siguiente fase. No hay versión para móviles.
 - Idioma: español.
-- Stack: núcleo en Rust y app de escritorio con Tauri 2 + React + TypeScript.
+- Stack: núcleo en Rust, CLI de medición `dicta-cli` y app de escritorio con Tauri 2 + React + TypeScript.
 
 La especificación completa está en [`docs/especificacion.md`](docs/especificacion.md) y las decisiones de arquitectura en [`docs/adr/`](docs/adr/).
 
@@ -17,7 +17,56 @@ Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Ins
 1. [rustup](https://rustup.rs/) con el toolchain MSVC (la opción por defecto en Windows).
 2. [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) con la carga de trabajo "Desarrollo para el escritorio con C++".
 3. [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Ya viene instalado en Windows 11; en Windows 10 puede hacer falta instalarlo.
-4. Node.js `24.24.0` exacto, la versión de `.node-version`. Con una versión anterior, las pruebas de la interfaz no corren. Instálalo con [nvm-windows](https://github.com/coreybutler/nvm-windows):
+4. CMake y LLVM, para compilar whisper.cpp y generar sus bindings (ADR 0012):
+
+   ```bash
+   winget install Kitware.CMake
+   winget install LLVM.LLVM
+   ```
+
+   Abre una terminal nueva después de instalarlos.
+
+5. Node.js `24.24.0` exacto, la versión de `.node-version`. Con una versión anterior, las pruebas de la interfaz no corren. Instálalo con [nvm-windows](https://github.com/coreybutler/nvm-windows):
+
+   ```bash
+   nvm install 24.24.0
+   nvm use 24.24.0
+   ```
+
+6. pnpm, activado con Corepack:
+
+   ```bash
+   corepack enable pnpm
+   ```
+
+7. cargo-deny:
+
+   ```bash
+   cargo install --locked cargo-deny
+   ```
+
+8. cargo-llvm-cov, para medir la cobertura del núcleo. rustup instala el componente `llvm-tools-preview` que necesita, porque está en `rust-toolchain.toml`:
+
+   ```bash
+   cargo install --locked cargo-llvm-cov --version 0.9.4
+   ```
+
+### macOS
+
+1. Xcode Command Line Tools:
+
+   ```bash
+   xcode-select --install
+   ```
+
+2. [rustup](https://rustup.rs/).
+3. CMake, para compilar whisper.cpp. Xcode Command Line Tools ya trae libclang para los bindings:
+
+   ```bash
+   brew install cmake
+   ```
+
+4. Node.js `24.24.0` exacto, la versión de `.node-version`. Con una versión anterior, las pruebas de la interfaz no corren. Instálalo con [nvm](https://github.com/nvm-sh/nvm):
 
    ```bash
    nvm install 24.24.0
@@ -42,40 +91,6 @@ Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Ins
    cargo install --locked cargo-llvm-cov --version 0.9.4
    ```
 
-### macOS
-
-1. Xcode Command Line Tools:
-
-   ```bash
-   xcode-select --install
-   ```
-
-2. [rustup](https://rustup.rs/).
-3. Node.js `24.24.0` exacto, la versión de `.node-version`. Con una versión anterior, las pruebas de la interfaz no corren. Instálalo con [nvm](https://github.com/nvm-sh/nvm):
-
-   ```bash
-   nvm install 24.24.0
-   nvm use 24.24.0
-   ```
-
-4. pnpm, activado con Corepack:
-
-   ```bash
-   corepack enable pnpm
-   ```
-
-5. cargo-deny:
-
-   ```bash
-   cargo install --locked cargo-deny
-   ```
-
-6. cargo-llvm-cov, para medir la cobertura del núcleo. rustup instala el componente `llvm-tools-preview` que necesita, porque está en `rust-toolchain.toml`:
-
-   ```bash
-   cargo install --locked cargo-llvm-cov --version 0.9.4
-   ```
-
 ### Comprobar la instalación
 
 ```bash
@@ -85,7 +100,46 @@ cargo deny --version
 cargo llvm-cov --version   # cargo-llvm-cov 0.9.4
 node --version   # v24.24.0
 pnpm --version
+cmake --version
+clang --version   # Windows: LLVM; macOS: Xcode Command Line Tools
 ```
+
+## Modelos
+
+La app transcribe con whisper.cpp, sin internet. Necesita dos archivos en la carpeta `models/` de su carpeta de datos:
+
+- Windows: `%APPDATA%\io.github.jalector.dictame\models\`
+- macOS: `~/Library/Application Support/io.github.jalector.dictame/models/`
+
+| Archivo | Uso | URL de descarga | Bytes | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `ggml-base-q5_1.bin` | Modelo rápido (por defecto) | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin | 59 707 625 | `422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898` |
+| `ggml-small-q5_1.bin` | Modelo preciso (opcional) | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin | 190 085 487 | `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb` |
+| `ggml-silero-v6.2.0.bin` | Detección de voz (VAD Silero) | https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin | 885 098 | `2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987` |
+
+En M3 se bajan a mano. A partir de M4, la app los descarga en el primer arranque (RF-08).
+
+Windows (PowerShell):
+
+```powershell
+$models = "$env:APPDATA\io.github.jalector.dictame\models"
+New-Item -ItemType Directory -Force $models | Out-Null
+Invoke-WebRequest https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin -OutFile "$models\ggml-base-q5_1.bin"
+Invoke-WebRequest https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin -OutFile "$models\ggml-silero-v6.2.0.bin"
+Get-FileHash "$models\*.bin" -Algorithm SHA256
+```
+
+macOS:
+
+```bash
+models="$HOME/Library/Application Support/io.github.jalector.dictame/models"
+mkdir -p "$models"
+curl -L -o "$models/ggml-base-q5_1.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+curl -L -o "$models/ggml-silero-v6.2.0.bin" https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+shasum -a 256 "$models"/*.bin
+```
+
+Compara cada hash con la tabla. Si no coincide, borra el archivo y vuelve a bajarlo. Para el modelo preciso, repite el comando con `ggml-small-q5_1.bin`.
 
 ## Comandos
 
@@ -108,7 +162,16 @@ pnpm --dir apps/desktop lint
 pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev
 pnpm --dir apps/desktop tauri build
+
+# CLI de medición (desde la raíz; necesita los modelos, ver "Modelos" en el README)
+cargo run --release -p dicta-cli -- bench --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav --no-paste
+cargo run --release -p dicta-cli -- dictate
+cargo test -p dicta-adapters -- --ignored   # micrófono, escritorio y modelos
 ```
+
+`dicta-cli bench` dicta el audio fijo 5 veces, después de una corrida de calentamiento, e imprime la latencia de cada fase. Termina con código 1 si la mediana pasa de 3 s (RNF-01). `--no-paste` evita pegar el texto en la terminal.
+
+`dicta-cli dictate` cuenta 3 segundos para que cambies a la ventana donde quieres el texto (por ejemplo, Bloc de notas), graba 10 s con el micrófono y pega ahí lo que dictaste.
 
 ## Licencia
 

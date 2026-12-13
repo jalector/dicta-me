@@ -28,6 +28,9 @@ allow = [
   "BSL-1.0",
   "CC0-1.0",
   "MPL-2.0",
+  # whisper-rs y whisper-rs-sys se publican con Unlicense, una dedicación al
+  # dominio público compatible con MIT (ADR 0012).
+  "Unlicense",
 ]
 confidence-threshold = 0.8
 
@@ -37,9 +40,10 @@ confidence-threshold = 0.8
 # Cada plugin de Tauri que se agregue (por ejemplo tauri-plugin-global-shortcut
 # en M3) se suma a los wrappers de `tauri` en el mismo PR.
 deny = [
-  { crate = "tauri", wrappers = ["dicta-desktop"] },
+  { crate = "tauri", wrappers = ["dicta-desktop", "tauri-plugin-global-shortcut"] },
   { crate = "cpal", wrappers = ["dicta-adapters"] },
   { crate = "enigo", wrappers = ["dicta-adapters"] },
+  { crate = "arboard", wrappers = ["dicta-adapters"] },
   { crate = "whisper-rs", wrappers = ["dicta-adapters"] },
 ]
 

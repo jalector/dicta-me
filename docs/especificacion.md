@@ -59,7 +59,7 @@ Los once requerimientos son imprescindibles para el MVP.
 | RF-05 | Indicador de estado | Una píldora flotante muestra: escuchando, transcribiendo, listo o error. |
 | RF-06 | Icono en la bandeja | Menú con: pausar/activar, historial, ajustes y salir. |
 | RF-07 | Ajustes | Cambiar atajo, micrófono, modelo (rápido por defecto, o preciso) y modo (mantener o alternar). Se guardan entre sesiones. |
-| RF-08 | Descarga del modelo | En el primer arranque descarga el modelo elegido con barra de progreso y verifica su hash SHA-256. Después ya no necesita internet. |
+| RF-08 | Descarga del modelo | En el primer arranque descarga el modelo elegido y el modelo del VAD con barra de progreso, y verifica el hash SHA-256 de cada uno. Después ya no necesita internet. |
 | RF-09 | Historial | Guarda los últimos 20 textos (nunca el audio) con botón para copiar cada uno. |
 | RF-10 | Modo alternar | Opción de pulsar el atajo una vez para empezar y otra para terminar, en lugar de mantenerlo. |
 | RF-11 | Diccionario personal | Lista de reemplazos que se aplica al texto antes de pegarlo (por ejemplo, "punto y aparte" → salto de línea, o un nombre propio mal reconocido → el correcto). Sus términos también se pasan a Whisper como prompt inicial. |
@@ -70,8 +70,9 @@ Los once requerimientos son imprescindibles para el MVP.
 | --- | --- | --- |
 | Rápido (por defecto) | `ggml-base-q5_1.bin`, multilingüe | 60 MB |
 | Preciso | `ggml-small-q5_1.bin`, multilingüe | 190 MB |
+| Detección de voz (siempre) | `ggml-silero-v6.2.0.bin`, VAD Silero | 1 MB |
 
-Los modelos se descargan del repositorio oficial de modelos de whisper.cpp en Hugging Face y se guardan en la carpeta de datos de la app.
+Los modelos de voz se descargan del repositorio oficial de modelos de whisper.cpp en Hugging Face, y el del VAD del repositorio `ggml-org/whisper-vad`. Se guardan en la carpeta `models/` de la carpeta de datos de la app (ADR 0013).
 
 ---
 
@@ -145,7 +146,7 @@ flowchart TB
   subgraph Adapters["Adaptadores: dicta-adapters y src-tauri"]
     AAudio["cpal: micrófono 16 kHz"]
     ASTT["whisper-rs: whisper.cpp local"]
-    AIns["Portapapeles + Ctrl+V con enigo"]
+    AIns["Portapapeles con arboard + Ctrl+V con enigo"]
     AHot["tauri-plugin-global-shortcut"]
     ARepo["Archivos JSON en la carpeta de datos"]
     AObs["Emisor de eventos de Tauri (src-tauri)"]
@@ -170,6 +171,8 @@ flowchart TB
 ```
 
 `main.rs` (en `src-tauri`) crea cada adaptador y lo inyecta en el núcleo. Las pruebas del núcleo usan adaptadores falsos.
+
+`dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016).
 
 ### 6.2 Máquina de estados de la sesión
 
@@ -270,7 +273,8 @@ dicta-me/
   deny.toml              # reglas de cargo-deny (dicta-core sin crates de plataforma)
   crates/
     dicta-core/          # dominio, puertos (traits), DictationSession; sin crates de plataforma
-    dicta-adapters/      # cpal, whisper-rs, enigo, archivos JSON
+    dicta-adapters/      # cpal, whisper-rs, arboard, enigo, archivos JSON
+    dicta-cli/           # CLI de medición: bench y dictate (puerta de latencia, RNF-01)
   apps/
     desktop/             # una sola app de Tauri para Windows y macOS
       src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri
@@ -293,10 +297,10 @@ El núcleo va en Rust y la interfaz en Tauri 2 con React. Todo compila hoy para 
 | Interfaz | [Tauri 2](https://v2.tauri.app/) + React + TypeScript (Vite) | Un mismo proyecto genera la app para Windows y macOS, con instaladores pequeños. |
 | Gestor de paquetes JS | pnpm | Instalaciones rápidas y reproducibles. |
 | Voz a texto | [whisper-rs](https://docs.rs/crate/whisper-rs/latest) sobre [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | whisper.cpp corre en Windows y macOS, con aceleración Metal y Core ML en Mac con Apple Silicon. |
-| Detección de voz | VAD de whisper.cpp | Recorta silencios y evita texto inventado en las pausas. |
+| Detección de voz | VAD Silero de whisper.cpp, con el modelo `ggml-silero-v6.2.0.bin` | Recorta silencios y evita texto inventado en las pausas (ADR 0013). |
 | Audio | [cpal](https://docs.rs/crate/cpal/latest) | Un solo crate para WASAPI en Windows y Core Audio en macOS. |
 | Atajo global | [tauri-plugin-global-shortcut](https://v2.tauri.app/plugin/global-shortcut/) | Plugin oficial de Tauri; distingue presionar y soltar, y funciona en Windows y macOS. |
-| Inserción de texto | Plugin de portapapeles de Tauri + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. Teclear con enigo queda como método alterno. |
+| Inserción de texto | Portapapeles con arboard + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. arboard es la librería que usa el plugin de portapapeles de Tauri, y deja pegar sin Tauri (ADR 0014). Teclear con enigo queda como método alterno. |
 | Ajustes e historial | serde + archivos JSON en la carpeta de datos de la app | No necesita base de datos. |
 | Pruebas | cargo test, Vitest, WebdriverIO + tauri-driver | Cubren el núcleo, la interfaz y el flujo de extremo a extremo. |
 | Calidad | clippy, rustfmt, cargo-deny, ESLint, Prettier, TypeScript estricto | Reglas que se ejecutan antes de cada pull request. |
@@ -331,7 +335,7 @@ Claude Code construye dicta-me por módulos, en el orden de la sección 9. Cada 
 
 **Reglas:**
 
-- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, whisper-rs). cargo-deny lo comprueba en la CI.
+- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, arboard, whisper-rs). cargo-deny lo comprueba en la CI.
 - Cada pull request cita los IDs que cubre, incluye pruebas y pasa clippy, cargo test, cargo-deny, ESLint y Vitest.
 - Las decisiones de arquitectura nuevas se registran como ADR en `docs/adr/`.
 - Cada diagrama Mermaid de este documento se actualiza si la arquitectura cambia.
@@ -360,7 +364,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | M1 · Repositorio y CI | Monorepo, workspace de Cargo, proyecto Tauri, `deny.toml`, plantillas de pull request y CI en Windows y macOS | RNF-06 | La CI pasa en Windows y macOS |
 | M2 · Núcleo | `dicta-core`: modelos, puertos, `DictationSession` con su máquina de estados, lógica del diccionario personal y adaptadores falsos para pruebas | RF-01 (lógica), RF-10 (lógica), RF-11 (lógica), RNF-09 | Cobertura de 70 % o más en el núcleo, medida con cargo-llvm-cov en la CI |
-| M3 · Adaptadores de Windows | cpal, whisper-rs, portapapeles con restauración, enigo, atajo global y archivos JSON; CLI que graba, transcribe, pega y mide la latencia | RF-01 a RF-04, RNF-01, RNF-03, RNF-04, RNF-08 | La CLI cumple la puerta de latencia |
+| M3 · Adaptadores de Windows | cpal, whisper-rs, portapapeles con restauración, enigo, atajo global y archivos JSON; CLI `dicta-cli` que graba, transcribe, pega y mide la latencia | RF-01 a RF-04, RNF-01, RNF-03, RNF-04, RNF-08 | La CLI cumple la puerta de latencia en el workflow `latency (windows-latest)`: mediana de 5 corridas de 3 s o menos |
 | M4 · Interfaz | Píldora flotante, menú en la bandeja, ajustes, historial, pestaña del diccionario personal, modo alternar, descarga del modelo y primer arranque | RF-05 a RF-11 | RF-05 a RF-11 se pueden probar a mano en Windows |
 | M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver y lista manual con las 4 apps del alcance | RNF-02, RNF-05 | Los criterios de "El MVP está terminado cuando" pasan |
 | M6 · Despliegue | Instalador NSIS firmado y publicación en GitHub Releases | RNF-07 | Una persona instala y dicta en menos de 3 minutos |

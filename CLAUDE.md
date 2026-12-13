@@ -7,7 +7,8 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 ## Stack
 
 - Núcleo: Rust, crate `crates/dicta-core` (dominio, puertos y máquina de estados).
-- Adaptadores: `crates/dicta-adapters` (cpal, whisper-rs/whisper.cpp, enigo, archivos JSON) y `apps/desktop/src-tauri` (atajo global, portapapeles, comandos y eventos).
+- Adaptadores: `crates/dicta-adapters` (cpal, whisper-rs/whisper.cpp, portapapeles con arboard, enigo, archivos JSON) y `apps/desktop/src-tauri` (atajo global, comandos y eventos).
+- CLI de medición: `crates/dicta-cli`, una segunda raíz de composición que dicta con los adaptadores reales y mide la latencia (RNF-01).
 - Interfaz: Tauri 2 + React + TypeScript con Vite, en `apps/desktop/src`. Gestor de paquetes: pnpm.
 - Pruebas: cargo test, Vitest, WebdriverIO + tauri-driver.
 
@@ -21,7 +22,7 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 ## Reglas de arquitectura
 
 - Arquitectura hexagonal: toda entrada y salida (audio, voz a texto, pegado, atajo, almacenamiento) pasa por un trait de `dicta-core` con su adaptador.
-- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, whisper-rs). `deny.toml` y cargo-deny lo hacen cumplir.
+- `dicta-core` no depende de crates de plataforma (tauri, cpal, enigo, arboard, whisper-rs). `deny.toml` y cargo-deny lo hacen cumplir.
 - `apps/desktop/src-tauri/src/main.rs` es la raíz de composición: crea los adaptadores y los inyecta en el núcleo.
 - La interfaz nunca llama a librerías de sistema: usa comandos de Tauri y escucha eventos.
 - La transcripción corre en un hilo aparte; la interfaz nunca se bloquea.
@@ -68,6 +69,11 @@ pnpm --dir apps/desktop lint
 pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev
 pnpm --dir apps/desktop tauri build
+
+# CLI de medición (desde la raíz; necesita los modelos, ver "Modelos" en el README)
+cargo run --release -p dicta-cli -- bench --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav --no-paste
+cargo run --release -p dicta-cli -- dictate
+cargo test -p dicta-adapters -- --ignored   # micrófono, escritorio y modelos
 ```
 
 ## Definición de terminado de cada cambio

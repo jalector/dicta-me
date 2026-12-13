@@ -1,0 +1,15 @@
+# Configuración de Cargo para todo el workspace.
+#
+# whisper-rs-sys genera sus bindings con bindgen al compilar, y bindgen necesita
+# libclang (LLVM). Los bindings que trae el crate se generaron en Linux y no
+# compilan con MSVC (ADR 0012).
+
+[env]
+# whisper-rs-sys compila whisper.cpp con CMake en modo Release y pasa a CMake las
+# variables `CMAKE_*` del entorno. Con el generador de Visual Studio, el crate
+# `cmake` sobrescribe `CMAKE_<LENGUAJE>_FLAGS_RELEASE` sin `/O2`, y whisper.cpp
+# queda sin optimizar en `cargo build --release`: transcribe unas 10 veces más
+# lento. Definirlas aquí evita esa sobrescritura. MSVC y clang aceptan las dos
+# banderas (ADR 0012).
+CMAKE_C_FLAGS_RELEASE = "-O2 -DNDEBUG"
+CMAKE_CXX_FLAGS_RELEASE = "-O2 -DNDEBUG"
