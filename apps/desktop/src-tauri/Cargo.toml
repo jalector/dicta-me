@@ -12,3 +12,4 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 dicta-core = { path = "../../../crates/dicta-core" }
+tauri-plugin-global-shortcut = "2.4.1"
