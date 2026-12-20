@@ -1,6 +1,6 @@
 # SPEC 03 — M3 · Adaptadores de Windows
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02
 > **Fecha:** 2026-12-12
 > **Requerimientos:** RF-01, RF-02, RF-03, RF-04, RNF-01, RNF-03, RNF-04, RNF-08
@@ -522,48 +522,48 @@ La persona revisa y hace el merge del PR. Claude no hace merge.
 
 **Compilación y dependencias:**
 
-- [ ] `README.md` lista CMake en los prerrequisitos de Windows y de macOS.
-- [ ] La sección "Modelos" del README da la carpeta, las URLs y el SHA-256 de los tres archivos.
-- [ ] `.cargo/config.toml` define `WHISPER_DONT_GENERATE_BINDINGS`, y el workspace compila en esta PC sin LLVM instalado.
-- [ ] `crates/dicta-core/Cargo.toml` sigue sin dependencias, y `cargo deny check` pasa.
-- [ ] `deny.toml` permite `Unlicense`, prohíbe `arboard` fuera de `dicta-adapters` y suma `tauri-plugin-global-shortcut` a los `wrappers` de `tauri`.
-- [ ] `crates/dicta-adapters/src/lib.rs` ya no contiene `use dicta_core as _;`.
+- [x] `README.md` lista CMake en los prerrequisitos de Windows y de macOS.
+- [x] La sección "Modelos" del README da la carpeta, las URLs y el SHA-256 de los tres archivos.
+- [x] `.cargo/config.toml` define `WHISPER_DONT_GENERATE_BINDINGS`, y el workspace compila en esta PC sin LLVM instalado.
+- [x] `crates/dicta-core/Cargo.toml` sigue sin dependencias, y `cargo deny check` pasa.
+- [x] `deny.toml` permite `Unlicense`, prohíbe `arboard` fuera de `dicta-adapters` y suma `tauri-plugin-global-shortcut` a los `wrappers` de `tauri`.
+- [x] `crates/dicta-adapters/src/lib.rs` ya no contiene `use dicta_core as _;`.
 
 **Pruebas y puerta de latencia:**
 
-- [ ] Ni `crates/dicta-adapters/src/audio.rs` ni `crates/dicta-cli/src/` contienen `File::create`, `fs::write` ni `WavWriter`.
-- [ ] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
-- [ ] `cargo test -p dicta-adapters -- --ignored` pasa en esta PC, con los modelos descargados, un micrófono conectado y la sesión de escritorio abierta.
-- [ ] `cargo run --release -p dicta-cli -- bench --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav --no-paste --expect "en un lugar de la mancha"` termina con código 0 en esta PC.
-- [ ] `cargo run --release -p dicta-cli -- dictate` pega en Bloc de notas la frase dictada e imprime la latencia de cada fase.
-- [ ] El job `latency (windows-latest)` corre en el PR de M3 y termina en verde. Su resumen muestra una mediana de 5 corridas de 3.00 s o menos (puerta de latencia, RNF-01).
-- [ ] `ci (windows-latest)` y `ci (macos-latest)` quedan en verde en el PR de M3.
+- [x] Ni `crates/dicta-adapters/src/audio.rs` ni `crates/dicta-cli/src/` contienen `File::create`, `fs::write` ni `WavWriter`.
+- [x] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
+- [x] `cargo test -p dicta-adapters -- --ignored` pasa en esta PC, con los modelos descargados, un micrófono conectado y la sesión de escritorio abierta.
+- [x] `cargo run --release -p dicta-cli -- bench --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav --no-paste --expect "en un lugar de la mancha"` termina con código 0 en esta PC.
+- [x] `cargo run --release -p dicta-cli -- dictate` pega en Bloc de notas la frase dictada e imprime la latencia de cada fase.
+- [x] El job `latency (windows-latest)` corre en el PR de M3 y termina en verde. Su resumen muestra una mediana de 5 corridas de 3.00 s o menos (puerta de latencia, RNF-01).
+- [x] `ci (windows-latest)` y `ci (macos-latest)` quedan en verde en el PR de M3.
 
 **App en Windows (con `pnpm --dir apps/desktop tauri dev`):**
 
-- [ ] Mantener Ctrl+Alt+Espacio, decir una frase y soltar pega el texto en Bloc de notas y en Chrome.
-- [ ] Después de un dictado, Ctrl+V pega lo que estaba en el portapapeles antes del dictado.
-- [ ] Mantener el atajo 5 s produce un solo `recording` en la consola.
-- [ ] Con `"mode": "toggle"` en `settings.json` y la app reiniciada, una pulsación empieza a grabar y la siguiente transcribe.
-- [ ] Con el Wi-Fi apagado, el dictado funciona igual (RNF-04).
-- [ ] Con el modelo renombrado, la consola muestra `dicta-me: falta el modelo de voz …` y la ventana provisional sigue abierta.
-- [ ] Con `settings.json` dañado, la app lo renombra a `settings.json.danado` y dicta con los valores por defecto.
-- [ ] `history.json` guarda como máximo 20 textos dictados, cada uno solo con `text` y `createdAt`.
-- [ ] En modo dev, la consola muestra cada evento `session:state-changed` y `session:history-added` con su payload.
+- [x] Mantener Ctrl+Alt+Espacio, decir una frase y soltar pega el texto en Bloc de notas y en Chrome.
+- [x] Después de un dictado, Ctrl+V pega lo que estaba en el portapapeles antes del dictado.
+- [x] Mantener el atajo 5 s produce un solo `recording` en la consola.
+- [x] Con `"mode": "toggle"` en `settings.json` y la app reiniciada, una pulsación empieza a grabar y la siguiente transcribe.
+- [x] Con el Wi-Fi apagado, el dictado funciona igual (RNF-04).
+- [x] Con el modelo renombrado, la consola muestra `dicta-me: falta el modelo de voz …` y la ventana provisional sigue abierta.
+- [x] Con `settings.json` dañado, la app lo renombra a `settings.json.danado` y dicta con los valores por defecto.
+- [x] `history.json` guarda como máximo 20 textos dictados, cada uno solo con `text` y `createdAt`.
+- [x] En modo dev, la consola muestra cada evento `session:state-changed` y `session:history-added` con su payload.
 
 **Documentación y PR:**
 
-- [ ] `docs/especificacion.md` refleja este spec en estas secciones:
+- [x] `docs/especificacion.md` refleja este spec en estas secciones:
   - 3: modelo del VAD y RF-08.
   - 6.1: portapapeles con arboard y `dicta-cli`.
   - 6.5: `dicta-cli`.
   - 7: detección de voz e inserción de texto.
   - 8: arboard entre los crates de plataforma.
   - 9: fila de M3.
-- [ ] `CLAUDE.md` pone el portapapeles en `dicta-adapters` con arboard, nombra `dicta-cli` y lista los comandos de la CLI y de las pruebas con `--ignored`.
-- [ ] `docs/adr/` contiene los ADR `0012` a `0017`, cada uno con las secciones Contexto, Decisión y Consecuencias.
-- [ ] El PR de M3 sale de la rama `spec-03-adaptadores-de-windows` y usa la plantilla.
-- [ ] El PR cita RF-01, RF-02, RF-03, RF-04, RNF-01, RNF-03, RNF-04 y RNF-08.
+- [x] `CLAUDE.md` pone el portapapeles en `dicta-adapters` con arboard, nombra `dicta-cli` y lista los comandos de la CLI y de las pruebas con `--ignored`.
+- [x] `docs/adr/` contiene los ADR `0012` a `0017`, cada uno con las secciones Contexto, Decisión y Consecuencias.
+- [x] El PR de M3 sale de la rama `spec-03-adaptadores-de-windows` y usa la plantilla.
+- [x] El PR cita RF-01, RF-02, RF-03, RF-04, RNF-01, RNF-03, RNF-04 y RNF-08.
 
 ## 6. Decisiones
 
