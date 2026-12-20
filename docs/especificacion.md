@@ -99,10 +99,10 @@ dicta-me vive en la bandeja del sistema y solo aparece mientras se dicta. No hay
 **Flujo de un dictado:**
 
 1. El usuario pone el cursor donde quiere escribir (un correo, un chat, un documento).
-2. Mantiene Ctrl+Alt+Espacio. Aparece una píldora flotante abajo al centro con "Escuchando" y una onda de audio.
+2. Mantiene Ctrl+Alt+Espacio. Aparece una píldora flotante abajo al centro del monitor principal, por encima de la barra de tareas, con "Escuchando" y una onda de audio. La píldora no le quita el foco a la app donde se va a pegar.
 3. Habla y suelta la tecla. La píldora cambia a "Transcribiendo".
 4. El texto se pega en el cursor y la píldora muestra "Listo" durante un segundo antes de ocultarse.
-5. Si algo falla (sin micrófono, nada reconocido, pegado fallido), la píldora muestra el error en rojo y el texto queda en el historial.
+5. Si algo falla (sin micrófono, nada reconocido, pegado fallido), la píldora muestra el error en rojo durante 4 segundos y el texto queda en el historial. Un dictado nuevo reemplaza el error de inmediato (ADR 0019).
 
 **Primer arranque:**
 
@@ -169,11 +169,14 @@ flowchart TB
   AObs -. implementa .-> PObs
   AObs -- "eventos de Tauri" --> VM
   AObs -- "estado de la app" --> Bandeja
+  AAudio -- "nivel de audio (evento audio:level)" --> VM
 ```
 
 `main.rs` (en `src-tauri`) crea cada adaptador y lo inyecta en el núcleo. Las pruebas del núcleo usan adaptadores falsos.
 
 La bandeja vive en `src-tauri`, no en React: llama directo a la sesión para pausar, activar y salir, y el observador le avisa cada cambio de estado. Así funciona aunque la ventana web no haya cargado (ADR 0020).
+
+El nivel de audio de la onda no pasa por el núcleo: el adaptador de micrófono lo entrega a un callback, y `src-tauri` lo emite como el evento `audio:level`. Es un número de 0 a 1; el audio nunca sale del adaptador (ADR 0018).
 
 `dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016).
 

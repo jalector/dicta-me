@@ -1,11 +1,14 @@
-//! Eventos de la sesión hacia la interfaz (RF-05, RF-09).
+//! Eventos hacia la interfaz (RF-05, RF-09): los de la sesión y el nivel de audio.
 //!
-//! El contrato es fijo desde M3 (ADR 0017): la interfaz de M4 solo los escucha.
-//! Los valores van en inglés y camelCase porque son identificadores de código; los
-//! textos en español los pone la interfaz.
+//! El contrato de la sesión es fijo desde M3 (ADR 0017): la interfaz de M4 solo los
+//! escucha. El nivel de audio llega con M4 (ADR 0018). Los valores van en inglés y
+//! camelCase porque son identificadores de código; los textos en español los pone
+//! la interfaz.
 
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use dicta_adapters::audio::LevelCallback;
 use dicta_core::model::HistoryEntry;
 use dicta_core::ports::{SessionEvent, SessionObserver};
 use dicta_core::state::{SessionError, SessionState};
@@ -19,6 +22,31 @@ use crate::tray;
 pub const STATE_CHANGED: &str = "session:state-changed";
 /// La sesión guardó un texto en el historial. Payload: [`HistoryPayload`].
 pub const HISTORY_ADDED: &str = "session:history-added";
+/// Nivel del micrófono, 20 veces por segundo mientras graba. Payload: [`LevelPayload`].
+pub const AUDIO_LEVEL: &str = "audio:level";
+
+/// Payload de [`AUDIO_LEVEL`]: el nivel de 0.0 a 1.0. Nunca lleva audio (RNF-03).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct LevelPayload {
+    pub level: f32,
+}
+
+impl From<f32> for LevelPayload {
+    fn from(level: f32) -> Self {
+        Self { level }
+    }
+}
+
+/// Callback de nivel para `CpalAudioSource::with_level`: emite [`AUDIO_LEVEL`] a
+/// todas las ventanas.
+///
+/// Corre en el hilo de audio de cpal, y `emit` solo encola el evento. No escribe en
+/// la consola, ni siquiera en modo dev: serían 20 líneas por segundo.
+pub fn level_emitter(app: AppHandle) -> LevelCallback {
+    Arc::new(move |level| {
+        let _ = app.emit(AUDIO_LEVEL, LevelPayload::from(level));
+    })
+}
 
 /// Payload de [`STATE_CHANGED`]. `error` solo tiene valor cuando `state` es `"error"`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -172,6 +200,13 @@ mod tests {
         for (state, expected) in rows {
             assert_eq!(json(&StatePayload::from(state)), expected, "{state:?}");
         }
+    }
+
+    #[test]
+    fn rf05_maps_level_to_payload() {
+        assert_eq!(json(&LevelPayload::from(0.42)), r#"{"level":0.42}"#);
+        assert_eq!(json(&LevelPayload::from(0.0)), r#"{"level":0.0}"#);
+        assert_eq!(json(&LevelPayload::from(1.0)), r#"{"level":1.0}"#);
     }
 
     #[test]

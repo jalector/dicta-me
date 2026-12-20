@@ -6,6 +6,7 @@
 
 mod events;
 mod hotkey;
+mod pill;
 mod state;
 mod tray;
 
@@ -26,27 +27,23 @@ use dicta_core::ports::SettingsRepository;
 use dicta_core::session::{DictationSession, SessionConfig, SessionPorts};
 use tauri::{AppHandle, Manager};
 
-use crate::events::TauriSessionObserver;
+use crate::events::{TauriSessionObserver, level_emitter};
 use crate::hotkey::TauriHotkeyListener;
 use crate::state::{AppState, StartFailure};
-
-/// Devuelve la versión del núcleo; la ventana provisional la muestra.
-#[tauri::command]
-fn core_version() -> &'static str {
-    dicta_core::VERSION
-}
 
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
         .setup(|app| {
+            // Tauri ya creó la ventana de la píldora, oculta, desde `tauri.conf.json`.
+            pill::ignore_clicks(app.handle())?;
             // La bandeja se crea en `Starting` y responde mientras carga el modelo.
             tray::create(app.handle())?;
             spawn_startup(app.handle().clone())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![core_version])
+        .invoke_handler(tauri::generate_handler![pill::set_pill_visible])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la app de Tauri");
 }
@@ -157,7 +154,10 @@ fn start_dictation(app: &AppHandle) -> Result<DictationSession, StartError> {
 
     DictationSession::start(
         SessionPorts {
-            audio: Box::new(CpalAudioSource::new(settings.microphone)),
+            // El nivel de audio alimenta la onda de la píldora (ADR 0018).
+            audio: Box::new(
+                CpalAudioSource::new(settings.microphone).with_level(level_emitter(app.clone())),
+            ),
             transcriber: Box::new(transcriber),
             inserter: Box::new(system_inserter()),
             hotkeys: Box::new(TauriHotkeyListener::new(app.clone())),
