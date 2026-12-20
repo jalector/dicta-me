@@ -1,0 +1,85 @@
+/*
+ * Píldora flotante (RF-05). La ventana es transparente y deja pasar los clics:
+ * solo se ve la píldora. Sigue el tema claro u oscuro del sistema, y los errores
+ * son rojos con texto blanco en los dos temas.
+ */
+
+:root {
+  --pill-background: rgb(249 249 249 / 96%);
+  --pill-text: #1a1a1a;
+  --pill-border: rgb(0 0 0 / 8%);
+  --pill-wave: #005fb8;
+  --pill-error-background: #c42b1c;
+  --pill-error-text: #ffffff;
+
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pill-background: rgb(44 44 44 / 96%);
+    --pill-text: #ffffff;
+    --pill-border: rgb(255 255 255 / 8%);
+    --pill-wave: #60cdff;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.pill-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--pill-border);
+  border-radius: 22px;
+  background: var(--pill-background);
+  color: var(--pill-text);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  user-select: none;
+}
+
+.pill-error {
+  border-color: transparent;
+  background: var(--pill-error-background);
+  color: var(--pill-error-text);
+}
+
+.pill-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pill-wave {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+}
+
+.pill-wave-bar {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--pill-wave);
+  transition: transform 50ms linear;
+}
