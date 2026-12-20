@@ -7,7 +7,7 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 ## Stack
 
 - Núcleo: Rust, crate `crates/dicta-core` (dominio, puertos y máquina de estados).
-- Adaptadores: `crates/dicta-adapters` (cpal, whisper-rs/whisper.cpp, portapapeles con arboard, enigo, archivos JSON) y `apps/desktop/src-tauri` (atajo global, comandos y eventos).
+- Adaptadores: `crates/dicta-adapters` (cpal, whisper-rs/whisper.cpp, portapapeles con arboard, enigo, archivos JSON) y `apps/desktop/src-tauri` (atajo global, comandos, eventos, bandeja y ventana de la píldora).
 - CLI de medición: `crates/dicta-cli`, una segunda raíz de composición que dicta con los adaptadores reales y mide la latencia (RNF-01).
 - Interfaz: Tauri 2 + React + TypeScript con Vite, en `apps/desktop/src`. Gestor de paquetes: pnpm.
 - Pruebas: cargo test, Vitest, WebdriverIO + tauri-driver.

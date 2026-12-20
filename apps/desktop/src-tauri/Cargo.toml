@@ -1,6 +1,6 @@
 [package]
 name = "dicta-desktop"
-description = "App de escritorio de dicta-me (Tauri 2): raíz de composición, comandos y eventos."
+description = "App de escritorio de dicta-me (Tauri 2): raíz de composición, comandos, eventos y bandeja."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ publish.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 dicta-core = { path = "../../../crates/dicta-core" }
 tauri-plugin-global-shortcut = "2.4.1"
 dicta-adapters = { path = "../../../crates/dicta-adapters" }

@@ -1,7 +1,7 @@
 //! Estado de la app: la sesión de dictado y en qué punto está la app (RF-06).
 //!
 //! `AppStatus` resume el arranque, los cambios de estado de la sesión y la salida.
-//! La bandeja lo muestra.
+//! La bandeja lo muestra. Ver ADR 0020.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -81,8 +81,6 @@ impl AppState {
         &self.session
     }
 
-    // La bandeja lo lee a partir del paso 3 de SPEC 04.
-    #[allow(dead_code)]
     pub fn status(&self) -> AppStatus {
         *self.status.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -106,8 +104,6 @@ impl AppState {
     }
 
     /// Empieza la salida. Devuelve `false` si ya había empezado.
-    // La bandeja lo usa a partir del paso 3 de SPEC 04.
-    #[allow(dead_code)]
     pub fn begin_quit(&self) -> bool {
         self.update(|_| Some(AppStatus::Quitting)).is_some()
     }

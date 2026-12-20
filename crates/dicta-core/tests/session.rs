@@ -1,6 +1,7 @@
 mod support;
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::thread;
 use std::time::Duration;
 
 use dicta_core::error::CoreError;
@@ -371,6 +372,39 @@ fn rnf09_drop_stops_session_threads() {
     // La grabación en curso se descartó sin transcribirla.
     assert!(fakes.transcriber.calls().is_empty());
     assert!(fakes.inserter.texts().is_empty());
+}
+
+#[test]
+fn rnf08_drop_finishes_dictation_in_progress() {
+    let gate = Gate::default();
+    let mut fakes = Fakes::new();
+    fakes.transcriber = FakeTranscriber::returning("Hola mundo.").gated(&gate);
+    let (session, events) = fakes.start();
+
+    fakes.dictate();
+    assert_eq!(
+        seen(next_event(&events)),
+        Seen::State(SessionState::Recording)
+    );
+    assert_eq!(
+        seen(next_event(&events)),
+        Seen::State(SessionState::Transcribing)
+    );
+
+    // La compuerta se abre desde otro hilo mientras `drop` espera la transcripción.
+    let opener = {
+        let gate = gate.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            gate.open();
+        })
+    };
+    drop(session);
+
+    // Al volver de `drop`, el texto ya está en el historial y pegado.
+    assert_eq!(fakes.history.texts(), ["Hola mundo."]);
+    assert_eq!(fakes.inserter.texts(), ["Hola mundo."]);
+    opener.join().expect("el hilo de la compuerta terminó");
 }
 
 #[test]

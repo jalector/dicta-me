@@ -130,10 +130,10 @@ El patrón principal es la **arquitectura hexagonal (puertos y adaptadores)**. E
 flowchart TB
   subgraph UI["Interfaz: Tauri 2 + React (MVVM)"]
     Pildora["Píldora flotante"]
-    Bandeja["Menú de la bandeja"]
     Ajustes["Ajustes e historial"]
     VM["ViewModels (hooks de React)"]
   end
+  Bandeja["Menú de la bandeja (src-tauri)"]
   subgraph Core["Núcleo: crate dicta-core en Rust, sin dependencias de plataforma"]
     Session["DictationSession + máquina de estados"]
     PAudio["AudioSource"]
@@ -152,9 +152,9 @@ flowchart TB
     AObs["Emisor de eventos de Tauri (src-tauri)"]
   end
   Pildora --> VM
-  Bandeja --> VM
   Ajustes --> VM
   VM -- "comandos de Tauri" --> Session
+  Bandeja -- "pausar, activar y salir" --> Session
   Session --> PAudio
   Session --> PSTT
   Session --> PIns
@@ -168,9 +168,12 @@ flowchart TB
   ARepo -. implementa .-> PRepo
   AObs -. implementa .-> PObs
   AObs -- "eventos de Tauri" --> VM
+  AObs -- "estado de la app" --> Bandeja
 ```
 
 `main.rs` (en `src-tauri`) crea cada adaptador y lo inyecta en el núcleo. Las pruebas del núcleo usan adaptadores falsos.
+
+La bandeja vive en `src-tauri`, no en React: llama directo a la sesión para pausar, activar y salir, y el observador le avisa cada cambio de estado. Así funciona aunque la ventana web no haya cargado (ADR 0020).
 
 `dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016).
 
@@ -277,8 +280,8 @@ dicta-me/
     dicta-cli/           # CLI de medición: bench y dictate (puerta de latencia, RNF-01)
   apps/
     desktop/             # una sola app de Tauri para Windows y macOS
-      src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri
-      src/               # React + TypeScript: píldora, bandeja, ajustes, historial
+      src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri; bandeja del sistema
+      src/               # React + TypeScript: píldora, ajustes, historial
   docs/
     especificacion.md    # este documento
     adr/                 # decisiones de arquitectura

@@ -7,6 +7,7 @@
 mod events;
 mod hotkey;
 mod state;
+mod tray;
 
 use std::fmt;
 use std::fs;
@@ -40,6 +41,8 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
         .setup(|app| {
+            // La bandeja se crea en `Starting` y responde mientras carga el modelo.
+            tray::create(app.handle())?;
             spawn_startup(app.handle().clone())?;
             Ok(())
         })
@@ -48,30 +51,32 @@ fn main() {
         .expect("no se pudo iniciar la app de Tauri");
 }
 
-/// Arranca el dictado en el hilo `dicta-arranque`, para que la app responda
-/// mientras carga el modelo.
+/// Arranca el dictado en el hilo `dicta-arranque`, para que la bandeja responda
+/// mientras carga el modelo (ADR 0020).
 ///
-/// Sin dictado, la app sigue abierta con la ventana provisional. Los avisos visibles
-/// llegan con M4.
+/// Sin dictado, la app sigue abierta y la bandeja queda gris con el motivo.
 fn spawn_startup(app: AppHandle) -> io::Result<()> {
     thread::Builder::new()
         .name("dicta-arranque".into())
         .spawn(move || {
             let state = app.state::<AppState>();
-            // El candado queda tomado hasta terminar el arranque.
+            // El candado queda tomado hasta terminar el arranque: la salida lo espera.
             let mut session = state
                 .session()
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            match start_dictation(&app) {
+            let changed = match start_dictation(&app) {
                 Ok(started) => {
                     *session = Some(started);
-                    state.started();
+                    state.started()
                 }
                 Err(e) => {
                     eprintln!("dicta-me: {e}");
-                    state.start_failed(StartFailure::from(&e));
+                    state.start_failed(StartFailure::from(&e))
                 }
+            };
+            if changed.is_some() {
+                tray::refresh(&app);
             }
         })?;
     Ok(())

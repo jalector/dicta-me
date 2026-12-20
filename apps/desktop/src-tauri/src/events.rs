@@ -13,6 +13,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::AppState;
+use crate::tray;
 
 /// La sesión cambió de estado. Payload: [`StatePayload`].
 pub const STATE_CHANGED: &str = "session:state-changed";
@@ -77,7 +78,8 @@ fn to_millis(time: SystemTime) -> u64 {
 }
 
 /// Adaptador de `SessionObserver`: emite cada aviso de la sesión como evento de
-/// Tauri a todas las ventanas, y lleva cada cambio de estado a `AppStatus`.
+/// Tauri a todas las ventanas. Además lleva cada cambio de estado a `AppStatus` y
+/// avisa a la bandeja.
 pub struct TauriSessionObserver {
     app: AppHandle,
 }
@@ -105,8 +107,13 @@ impl SessionObserver for TauriSessionObserver {
     fn notify(&self, event: SessionEvent) {
         match event {
             SessionEvent::StateChanged(state) => {
-                if let Some(app_state) = self.app.try_state::<AppState>() {
-                    app_state.session_changed(state);
+                let changed = self
+                    .app
+                    .try_state::<AppState>()
+                    .and_then(|app_state| app_state.session_changed(state));
+                if changed.is_some() {
+                    // Solo encola el cambio en el hilo principal: no bloquea la sesión.
+                    tray::refresh(&self.app);
                 }
                 self.emit(STATE_CHANGED, StatePayload::from(state));
             }
