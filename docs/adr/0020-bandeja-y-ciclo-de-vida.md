@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-12-20
-- Requerimientos: RF-06, RNF-08
+- Requerimientos: RF-05, RF-06, RNF-08
 
 ## Contexto
 
@@ -10,6 +10,7 @@ RF-06 pide un icono en la bandeja con el menú pausar/activar, historial, ajuste
 
 - Dónde vive la bandeja ni cómo muestra si la app puede dictar.
 - Qué pasa con un dictado en curso al salir. RNF-08 pide que nunca se pierda.
+- Qué pasa si la persona abre la app otra vez. Una segunda copia no puede registrar el atajo, que ya tiene la primera, y pone otro icono en la bandeja.
 
 En M3, `setup` cargaba el modelo en el hilo principal, así que la app no respondía mientras cargaba. Nadie cerraba la sesión al salir: el proceso terminaba y una transcripción en curso se perdía.
 
@@ -42,6 +43,13 @@ Historial y Ajustes llegan con SPEC 05.
 - El hilo `dicta-salida` toma el candado de la sesión, esperando al de arranque si todavía carga, la suelta y llama a `app.exit(0)`.
 - Soltar la sesión descarta una grabación en curso y espera a que termine la transcripción, con su historial y su pegado (RNF-08). Es lo que ya hace `DictationSession` al soltarla.
 
+**Instancia única** (`tauri-plugin-single-instance`):
+
+- El plugin se registra antes que los demás. Una segunda copia lo detecta en el `setup` del plugin, le avisa a la primera y se cierra. No llega a registrar el atajo ni a crear la bandeja.
+- En la primera copia, el callback del plugin emite el aviso `alreadyRunning`, y la píldora muestra «dicta-me ya está abierto» durante 4 segundos (ADR 0019). Es un aviso informativo, no un error.
+- El callback corre en el hilo principal y solo emite el evento: no espera a ningún otro hilo.
+- `app.exit(0)` libera el candado del plugin al salir, así que la app vuelve a abrir enseguida.
+
 Se descartan:
 
 - La bandeja en React. No funcionaría hasta que cargue la ventana web y necesitaría comandos para pausar.
@@ -50,6 +58,8 @@ Se descartan:
 - Cargar el modelo en el hilo principal, como en M3. La bandeja no respondería durante la carga.
 - Un archivo de icono gris aparte. Habría que rehacerlo con el icono propio de M6.
 - Mostrar la pausa en la píldora. La píldora solo aparece mientras se dicta.
+- Cerrar la segunda copia en silencio. Parecería que la app no abre, sobre todo si Windows esconde el icono en el menú de iconos ocultos.
+- Una instancia única propia con un mutex con nombre. El plugin oficial ya lo hace en Windows y macOS.
 
 ## Consecuencias
 
@@ -59,3 +69,5 @@ Se descartan:
 - La bandeja no muestra la pausa ni los dictados que empiezan con el atajo hasta que la sesión los avisa.
 - `tray_view`, `to_gray` y `AppStatus` son puros y se prueban con `cargo test`. El menú real y el icono se prueban a mano con `tauri dev`.
 - El núcleo no cambia: una prueba de `dicta-core` comprueba que soltar la sesión termina el dictado en curso.
+- `tauri dev` no arranca si hay otra copia de dicta-me abierta, porque comparten identificador: la copia abierta solo muestra el aviso. Hay que cerrarla desde la bandeja antes de desarrollar.
+- `deny.toml` suma `tauri-plugin-single-instance` a los `wrappers` de `tauri`.

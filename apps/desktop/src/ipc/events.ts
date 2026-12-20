@@ -8,7 +8,7 @@ export const STATE_CHANGED = "session:state-changed";
 export const HISTORY_ADDED = "session:history-added";
 /** Nivel del micrófono, 20 veces por segundo mientras graba. Payload: {@link AudioLevelPayload}. */
 export const AUDIO_LEVEL = "audio:level";
-/** Aviso de la app, como un arranque fallido. Payload: {@link NoticePayload}. */
+/** Aviso de la app: arranque fallido o segunda copia. Payload: {@link NoticePayload}. */
 export const APP_NOTICE = "app:notice";
 
 export type SessionStateName =
@@ -34,7 +34,8 @@ export interface AudioLevelPayload {
 }
 
 /** Aviso de la app. El comando `startup_notice` devuelve uno de estos o `null`. */
-export type NoticeName = "modelMissing" | "hotkeyUnavailable" | "startFailed";
+export type NoticeName =
+  "modelMissing" | "hotkeyUnavailable" | "startFailed" | "alreadyRunning";
 
 export interface NoticePayload {
   notice: NoticeName;

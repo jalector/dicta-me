@@ -35,6 +35,12 @@ use crate::state::{AppState, AppStatus, StartFailure};
 
 fn main() {
     tauri::Builder::default()
+        // Va antes que los demás plugins: la segunda copia se cierra aquí, sin
+        // registrar el atajo ni crear otro icono en la bandeja (ADR 0020). El
+        // callback corre en la primera copia, en el hilo principal.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            notices::emit_notice(app, Notice::AlreadyRunning);
+        }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
         .setup(|app| {

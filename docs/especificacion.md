@@ -379,6 +379,14 @@ flowchart TB
 | M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver y lista manual con las 4 apps del alcance | RNF-02, RNF-05 | Los criterios de "El MVP está terminado cuando" pasan |
 | M6 · Despliegue | Instalador NSIS firmado y publicación en GitHub Releases | RNF-07 | Una persona instala y dicta en menos de 3 minutos |
 
+M4 se desarrolla en tres specs de `specs/`:
+
+| Spec | Contenido | Requerimientos |
+| --- | --- | --- |
+| SPEC 04 | Píldora flotante, menú de la bandeja e instancia única | RF-05, RF-06 |
+| SPEC 05 | Ventana de ajustes, historial, diccionario y modo alternar | RF-07, RF-09, RF-10, RF-11 |
+| SPEC 06 | Descarga de modelos, pestaña Modelo y primer arranque | RF-08 |
+
 Si al terminar M3 la latencia supera 3 s, se optimiza la configuración de whisper.cpp (hilos, VAD, cuantización) hasta cumplir RNF-01 antes de empezar M4.
 
 ---

@@ -280,4 +280,26 @@ describe("Pill", () => {
       "Sin dictado: no se pudo iniciar",
     );
   });
+
+  it("rf05_already_running_notice_is_not_an_error", async () => {
+    const { container } = render(<Pill />);
+
+    await notice("alreadyRunning");
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "dicta-me ya está abierto",
+    );
+    const pill = container.querySelector(".pill");
+    expect(pill).toHaveClass("pill-info");
+    expect(pill).not.toHaveClass("pill-error");
+    expect(visibility).toEqual([true]);
+
+    elapse(MESSAGE_MS - 1);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "dicta-me ya está abierto",
+    );
+    elapse(1);
+    expect(container).toBeEmptyDOMElement();
+    expect(visibility).toEqual([true, false]);
+  });
 });

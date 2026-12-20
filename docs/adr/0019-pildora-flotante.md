@@ -55,6 +55,7 @@ RF-05 pide una píldora flotante que muestre escuchando, transcribiendo, listo o
 - La ventana de la píldora puede cargar después de que salga el evento. Por eso la píldora también pide el comando `startup_notice` al cargar: devuelve el aviso del arranque fallido, o `null`. Si el aviso llega por los dos caminos, solo se reinicia su temporizador.
 - Los avisos de arranque se ven en rojo, como los errores: "Sin dictado: falta el modelo de voz", "Sin dictado: el atajo no está disponible" y "Sin dictado: no se pudo iniciar". El detalle, como la ruta del modelo, sigue saliendo en stderr.
 - Un aviso no interrumpe un dictado en curso: se ignora en "Escuchando" y "Transcribiendo".
+- Si se abre una segunda copia, la primera emite `alreadyRunning` y la píldora muestra "dicta-me ya está abierto" con el estilo normal: no es un error (ADR 0020).
 
 - La píldora sigue el tema claro u oscuro del sistema con `prefers-color-scheme`. Los errores son rojos con texto blanco en los dos temas.
 - El texto va en un elemento con `role="status"`.

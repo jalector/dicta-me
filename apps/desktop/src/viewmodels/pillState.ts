@@ -56,6 +56,8 @@ const NOTICE_VIEWS: Record<NoticeName, PillView> = {
     message: "Sin dictado: el atajo no está disponible",
   },
   startFailed: { kind: "error", message: "Sin dictado: no se pudo iniciar" },
+  // No es un error: la app ya corre y el dictado sigue disponible.
+  alreadyRunning: { kind: "info", message: "dicta-me ya está abierto" },
 };
 
 export const initialPillState: PillState = { view: HIDDEN, session: "idle" };

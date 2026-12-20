@@ -1,5 +1,5 @@
-//! Avisos de la app para la píldora (RF-05): el dictado no pudo arrancar. Ver
-//! ADR 0019.
+//! Avisos de la app para la píldora (RF-05): el dictado no pudo arrancar o ya
+//! había una copia abierta. Ver ADR 0019 y ADR 0020.
 //!
 //! La app no tiene ventana principal, así que la píldora muestra el aviso unos
 //! segundos y la bandeja conserva el motivo. El detalle del error, como la ruta del
@@ -22,6 +22,8 @@ pub enum Notice {
     ModelMissing,
     HotkeyUnavailable,
     StartFailed,
+    /// Se abrió una segunda copia, que ya se cerró. No es un error.
+    AlreadyRunning,
 }
 
 impl From<StartFailure> for Notice {
@@ -80,6 +82,13 @@ mod tests {
                 "{failure:?}"
             );
         }
+        let payload = NoticePayload {
+            notice: Notice::AlreadyRunning,
+        };
+        assert_eq!(
+            serde_json::to_string(&payload).expect("payload serializable"),
+            r#"{"notice":"alreadyRunning"}"#
+        );
         // `startup_notice` devuelve solo el nombre.
         assert_eq!(
             serde_json::to_string(&Notice::ModelMissing).expect("aviso serializable"),
