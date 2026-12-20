@@ -6,6 +6,7 @@
 
 mod events;
 mod hotkey;
+mod notices;
 mod pill;
 mod state;
 mod tray;
@@ -29,7 +30,8 @@ use tauri::{AppHandle, Manager};
 
 use crate::events::{TauriSessionObserver, level_emitter};
 use crate::hotkey::TauriHotkeyListener;
-use crate::state::{AppState, StartFailure};
+use crate::notices::Notice;
+use crate::state::{AppState, AppStatus, StartFailure};
 
 fn main() {
     tauri::Builder::default()
@@ -43,7 +45,10 @@ fn main() {
             spawn_startup(app.handle().clone())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![pill::set_pill_visible])
+        .invoke_handler(tauri::generate_handler![
+            pill::set_pill_visible,
+            notices::startup_notice
+        ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la app de Tauri");
 }
@@ -51,7 +56,8 @@ fn main() {
 /// Arranca el dictado en el hilo `dicta-arranque`, para que la bandeja responda
 /// mientras carga el modelo (ADR 0020).
 ///
-/// Sin dictado, la app sigue abierta y la bandeja queda gris con el motivo.
+/// Sin dictado, la app sigue abierta: la píldora avisa el motivo y la bandeja queda
+/// gris con él.
 fn spawn_startup(app: AppHandle) -> io::Result<()> {
     thread::Builder::new()
         .name("dicta-arranque".into())
@@ -68,12 +74,16 @@ fn spawn_startup(app: AppHandle) -> io::Result<()> {
                     state.started()
                 }
                 Err(e) => {
+                    // El detalle, como la ruta del modelo, solo sale en stderr.
                     eprintln!("dicta-me: {e}");
                     state.start_failed(StartFailure::from(&e))
                 }
             };
-            if changed.is_some() {
+            if let Some(status) = changed {
                 tray::refresh(&app);
+                if let AppStatus::Unavailable(failure) = status {
+                    notices::emit_notice(&app, Notice::from(failure));
+                }
             }
         })?;
     Ok(())

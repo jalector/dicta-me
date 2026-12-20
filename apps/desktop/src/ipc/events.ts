@@ -1,5 +1,6 @@
 // Eventos que emite `src-tauri` y tipos de sus payloads. Repiten a mano el
-// contrato de `apps/desktop/src-tauri/src/events.rs` (ADR 0017 y ADR 0018).
+// contrato de `apps/desktop/src-tauri/src/events.rs` y `notices.rs` (ADR 0017,
+// ADR 0018 y ADR 0019).
 
 /** La sesión cambió de estado. Payload: {@link StatePayload}. */
 export const STATE_CHANGED = "session:state-changed";
@@ -7,6 +8,8 @@ export const STATE_CHANGED = "session:state-changed";
 export const HISTORY_ADDED = "session:history-added";
 /** Nivel del micrófono, 20 veces por segundo mientras graba. Payload: {@link AudioLevelPayload}. */
 export const AUDIO_LEVEL = "audio:level";
+/** Aviso de la app, como un arranque fallido. Payload: {@link NoticePayload}. */
+export const APP_NOTICE = "app:notice";
 
 export type SessionStateName =
   "idle" | "recording" | "transcribing" | "inserting" | "paused" | "error";
@@ -28,4 +31,11 @@ export interface HistoryPayload {
 export interface AudioLevelPayload {
   /** De 0 a 1. */
   level: number;
+}
+
+/** Aviso de la app. El comando `startup_notice` devuelve uno de estos o `null`. */
+export type NoticeName = "modelMissing" | "hotkeyUnavailable" | "startFailed";
+
+export interface NoticePayload {
+  notice: NoticeName;
 }

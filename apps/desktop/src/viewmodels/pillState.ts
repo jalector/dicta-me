@@ -1,4 +1,5 @@
 import type {
+  NoticeName,
   SessionErrorName,
   SessionStateName,
   StatePayload,
@@ -31,6 +32,8 @@ export interface PillState {
 export type PillInput =
   | { type: "session"; payload: StatePayload }
   | { type: "level"; level: number }
+  /** Aviso de la app, por evento o al cargar. */
+  | { type: "notice"; notice: NoticeName }
   /** Venció el temporizador del mensaje que se ve. */
   | { type: "expired" };
 
@@ -41,6 +44,18 @@ const ERROR_MESSAGES: Record<SessionErrorName, string> = {
   noSpeech: "No se reconoció ninguna voz",
   transcription: "No se pudo transcribir el audio",
   paste: "No se pudo pegar. El texto está en el historial",
+};
+
+const NOTICE_VIEWS: Record<NoticeName, PillView> = {
+  modelMissing: {
+    kind: "error",
+    message: "Sin dictado: falta el modelo de voz",
+  },
+  hotkeyUnavailable: {
+    kind: "error",
+    message: "Sin dictado: el atajo no está disponible",
+  },
+  startFailed: { kind: "error", message: "Sin dictado: no se pudo iniciar" },
 };
 
 export const initialPillState: PillState = { view: HIDDEN, session: "idle" };
@@ -67,6 +82,16 @@ export function nextPillState(state: PillState, input: PillInput): PillState {
           levels: [...state.view.levels, input.level].slice(-WAVE_LEVELS),
         },
       };
+    case "notice":
+      // Un aviso no interrumpe un dictado en curso.
+      if (
+        state.view.kind === "listening" ||
+        state.view.kind === "transcribing"
+      ) {
+        return state;
+      }
+      // Un objeto nuevo arranca su temporizador, aunque repita el aviso.
+      return { ...state, view: { ...NOTICE_VIEWS[input.notice] } };
     case "expired":
       return viewDuration(state.view) === null
         ? state

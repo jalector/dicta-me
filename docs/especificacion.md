@@ -104,6 +104,8 @@ dicta-me vive en la bandeja del sistema y solo aparece mientras se dicta. No hay
 4. El texto se pega en el cursor y la píldora muestra "Listo" durante un segundo antes de ocultarse.
 5. Si algo falla (sin micrófono, nada reconocido, pegado fallido), la píldora muestra el error en rojo durante 4 segundos y el texto queda en el historial. Un dictado nuevo reemplaza el error de inmediato (ADR 0019).
 
+Si el dictado no puede arrancar (falta el modelo, el atajo está ocupado u otro fallo), la píldora también aparece al abrir la app: muestra el motivo en rojo durante 4 segundos y el icono de la bandeja queda gris con ese motivo (ADR 0019).
+
 **Primer arranque:**
 
 1. Pantalla de bienvenida: elige el modelo (rápido, unos 60 MB, o preciso, unos 190 MB) y empieza la descarga.
@@ -114,7 +116,7 @@ dicta-me vive en la bandeja del sistema y solo aparece mientras se dicta. No hay
 
 | Superficie | Qué muestra | Cuándo aparece |
 | --- | --- | --- |
-| Píldora flotante | Estado del dictado y nivel de audio | Solo mientras se dicta |
+| Píldora flotante | Estado del dictado y nivel de audio, o un aviso de la app | Mientras se dicta, o unos segundos con un aviso |
 | Menú de la bandeja | Pausar, historial, ajustes, salir | Clic en el icono |
 | Ventana de ajustes e historial | Pestañas: General (atajo, modo), Audio (micrófono), Modelo, Diccionario, Historial | Desde el menú |
 
@@ -177,6 +179,8 @@ flowchart TB
 La bandeja vive en `src-tauri`, no en React: llama directo a la sesión para pausar, activar y salir, y el observador le avisa cada cambio de estado. Así funciona aunque la ventana web no haya cargado (ADR 0020).
 
 El nivel de audio de la onda no pasa por el núcleo: el adaptador de micrófono lo entrega a un callback, y `src-tauri` lo emite como el evento `audio:level`. Es un número de 0 a 1; el audio nunca sale del adaptador (ADR 0018).
+
+Si el dictado no puede arrancar, `src-tauri` emite el evento `app:notice` y la píldora muestra el motivo. Como el evento puede salir antes de que la ventana cargue, la píldora también pide el comando `startup_notice` al cargar (ADR 0019).
 
 `dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016).
 

@@ -3,8 +3,10 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  APP_NOTICE,
   AUDIO_LEVEL,
   STATE_CHANGED,
+  type NoticeName,
   type SessionErrorName,
   type StatePayload,
 } from "../ipc/events";
@@ -23,14 +25,20 @@ function failed(error: SessionErrorName): StatePayload {
 
 /** Valor de cada llamada a `set_pill_visible`, en orden. */
 let visibility: boolean[];
+/** Lo que responde `startup_notice`: `null` si el arranque salió bien. */
+let startupNotice: NoticeName | null;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   visibility = [];
+  startupNotice = null;
   mockIPC(
     (cmd, payload) => {
       if (cmd === "set_pill_visible") {
         visibility.push((payload as { visible: boolean }).visible);
+      }
+      if (cmd === "startup_notice") {
+        return startupNotice;
       }
     },
     { shouldMockEvents: true },
@@ -50,6 +58,16 @@ async function session(...payloads: StatePayload[]) {
 async function level(value: number) {
   await act(() => emit(AUDIO_LEVEL, { level: value }));
 }
+
+async function notice(name: NoticeName) {
+  await act(() => emit(APP_NOTICE, { notice: name }));
+}
+
+const NOTICE_TEXTS: [NoticeName, string][] = [
+  ["modelMissing", "Sin dictado: falta el modelo de voz"],
+  ["hotkeyUnavailable", "Sin dictado: el atajo no está disponible"],
+  ["startFailed", "Sin dictado: no se pudo iniciar"],
+];
 
 function elapse(ms: number) {
   act(() => {
@@ -208,5 +226,58 @@ describe("Pill", () => {
     expect(visibility).toEqual([true, false, true]);
     elapse(MESSAGE_MS);
     expect(visibility).toEqual([true, false, true, false]);
+  });
+
+  it("rf05_shows_startup_notice_on_load", async () => {
+    startupNotice = "modelMissing";
+
+    const { container } = render(<Pill />);
+    // Deja responder a `startup_notice`.
+    await act(async () => {});
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sin dictado: falta el modelo de voz",
+    );
+    expect(container.querySelector(".pill")).toHaveClass("pill-error");
+    expect(visibility).toEqual([true]);
+
+    elapse(MESSAGE_MS);
+    expect(container).toBeEmptyDOMElement();
+    expect(visibility).toEqual([true, false]);
+  });
+
+  it("rf05_shows_notice_event_for_four_seconds", async () => {
+    const { container } = render(<Pill />);
+
+    for (const [name, text] of NOTICE_TEXTS) {
+      await notice(name);
+
+      expect(screen.getByRole("status")).toHaveTextContent(text);
+      expect(container.querySelector(".pill")).toHaveClass("pill-error");
+
+      elapse(MESSAGE_MS - 1);
+      expect(screen.getByRole("status")).toHaveTextContent(text);
+      elapse(1);
+      expect(container).toBeEmptyDOMElement();
+    }
+  });
+
+  it("rf05_ignores_notices_while_dictating", async () => {
+    render(<Pill />);
+
+    await session(RECORDING);
+    await notice("startFailed");
+    expect(screen.getByRole("status")).toHaveTextContent("Escuchando");
+
+    await session(TRANSCRIBING);
+    await notice("startFailed");
+    expect(screen.getByRole("status")).toHaveTextContent("Transcribiendo");
+
+    // Después de pegar, el aviso sí reemplaza a «Listo».
+    await session(INSERTING, IDLE);
+    await notice("startFailed");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sin dictado: no se pudo iniciar",
+    );
   });
 });

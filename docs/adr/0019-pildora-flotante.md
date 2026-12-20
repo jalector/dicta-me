@@ -12,6 +12,7 @@ RF-05 pide una píldora flotante que muestre escuchando, transcribiendo, listo o
 - En qué monitor aparece.
 - Cuánto dura un error, ni qué pasa si empieza otro dictado mientras se ve.
 - Quién decide cuándo se muestra la ventana: Rust, que recibe los eventos, o React, que dibuja.
+- Cómo se entera la persona de que el dictado no pudo arrancar. La app no tiene ventana principal, y sin aviso el atajo simplemente no responde.
 
 ## Decisión
 
@@ -44,9 +45,17 @@ RF-05 pide una píldora flotante que muestre escuchando, transcribiendo, listo o
 | `idle` después de `inserting` | "Listo" durante 1 s |
 | `error` | El mensaje en rojo durante 4 s |
 | `idle` después de otro estado, `paused` | Sin cambios: un error sigue hasta que vence |
+| Aviso de la app | El aviso durante 4 s. Se ignora en "Escuchando" y "Transcribiendo". |
 | Vence el temporizador | Oculta |
 
 - Los mensajes de error son "No se pudo usar el micrófono", "No se reconoció ninguna voz", "No se pudo transcribir el audio" y "No se pudo pegar. El texto está en el historial".
+**Avisos** (`apps/desktop/src-tauri/src/notices.rs`):
+
+- Si el dictado no puede arrancar, el hilo de arranque emite `app:notice` con `{ "notice": "modelMissing" }`, `"hotkeyUnavailable"` o `"startFailed"`, según `StartFailure`.
+- La ventana de la píldora puede cargar después de que salga el evento. Por eso la píldora también pide el comando `startup_notice` al cargar: devuelve el aviso del arranque fallido, o `null`. Si el aviso llega por los dos caminos, solo se reinicia su temporizador.
+- Los avisos de arranque se ven en rojo, como los errores: "Sin dictado: falta el modelo de voz", "Sin dictado: el atajo no está disponible" y "Sin dictado: no se pudo iniciar". El detalle, como la ruta del modelo, sigue saliendo en stderr.
+- Un aviso no interrumpe un dictado en curso: se ignora en "Escuchando" y "Transcribiendo".
+
 - La píldora sigue el tema claro u oscuro del sistema con `prefers-color-scheme`. Los errores son rojos con texto blanco en los dos temas.
 - El texto va en un elemento con `role="status"`.
 - CSS propio en `Pill.css`, sin librerías.
@@ -60,6 +69,8 @@ Se descartan:
 - Un texto aparte para `inserting`. Dura unos 250 ms y solo parpadearía.
 - Remitir a Ctrl+V cuando falla el pegado. Si lo que falló fue escribir en el portapapeles, Ctrl+V pegaría otra cosa; el historial siempre tiene el texto (RNF-08).
 - Crear la ventana desde Rust. Tauri ya la crea desde la configuración; solo los clics necesitan código.
+- Un cuadro de diálogo del sistema para el arranque fallido. Toma el foco y necesita un plugin más; la píldora ya muestra mensajes.
+- Mandar el texto del aviso desde Rust. Los textos de la píldora viven en un solo lugar, la interfaz, y Rust manda solo el nombre del aviso.
 
 ## Consecuencias
 
@@ -68,4 +79,5 @@ Se descartan:
 - WebView2 puede pausar los dibujos de una ventana oculta. Como la píldora oculta no dibuja nada, al mostrarse no queda contenido viejo; el ViewModel no usa `requestAnimationFrame`.
 - Una persona que trabaja en un monitor secundario no ve la píldora. Cambiar de monitor solo toca `pill.rs`.
 - En macOS, `transparent` sin la API privada de macOS no tiene efecto. La píldora en macOS queda para la siguiente fase.
+- El aviso de arranque dura 4 segundos y puede pasar inadvertido. El icono gris de la bandeja y su texto conservan el motivo (ADR 0020).
 - La lógica de estados es una función pura y el ViewModel se prueba con Vitest, `mockIPC` y temporizadores falsos. La posición se prueba con `cargo test`.

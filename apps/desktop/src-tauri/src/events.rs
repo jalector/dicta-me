@@ -105,6 +105,21 @@ fn to_millis(time: SystemTime) -> u64 {
         .unwrap_or(0)
 }
 
+/// Emite `event` a todas las ventanas. En modo dev, la consola también muestra el
+/// evento con su payload.
+///
+/// `AppHandle::emit` solo encola el evento para las ventanas: no bloquea el hilo
+/// que lo llama.
+pub fn emit_logged<P: Serialize + Clone>(app: &AppHandle, event: &str, payload: P) {
+    if cfg!(debug_assertions) {
+        let json = serde_json::to_string(&payload).unwrap_or_default();
+        eprintln!("dicta-me: {event} {json}");
+    }
+    if let Err(e) = app.emit(event, payload) {
+        eprintln!("dicta-me: no se pudo emitir el evento {event}. {e}");
+    }
+}
+
 /// Adaptador de `SessionObserver`: emite cada aviso de la sesión como evento de
 /// Tauri a todas las ventanas. Además lleva cada cambio de estado a `AppStatus` y
 /// avisa a la bandeja.
@@ -117,17 +132,8 @@ impl TauriSessionObserver {
         Self { app }
     }
 
-    /// `AppHandle::emit` solo encola el evento para las ventanas: no bloquea el hilo
-    /// de control de la sesión.
     fn emit<P: Serialize + Clone>(&self, event: &str, payload: P) {
-        if cfg!(debug_assertions) {
-            // En modo dev, la consola muestra cada evento con su payload.
-            let json = serde_json::to_string(&payload).unwrap_or_default();
-            eprintln!("dicta-me: {event} {json}");
-        }
-        if let Err(e) = self.app.emit(event, payload) {
-            eprintln!("dicta-me: no se pudo emitir el evento {event}. {e}");
-        }
+        emit_logged(&self.app, event, payload);
     }
 }
 

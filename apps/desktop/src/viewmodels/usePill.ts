@@ -2,9 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useReducer, useRef } from "react";
 import {
+  APP_NOTICE,
   AUDIO_LEVEL,
   STATE_CHANGED,
   type AudioLevelPayload,
+  type NoticeName,
+  type NoticePayload,
   type StatePayload,
 } from "../ipc/events";
 import {
@@ -15,14 +18,16 @@ import {
 } from "./pillState";
 
 /**
- * ViewModel de la píldora (RF-05). Escucha los eventos de la sesión y el nivel
- * de audio, oculta los mensajes cuando vencen y es el único que muestra u oculta
- * la ventana, con el comando `set_pill_visible`.
+ * ViewModel de la píldora (RF-05). Escucha los eventos de la sesión, el nivel de
+ * audio y los avisos de la app, oculta los mensajes cuando vencen y es el único
+ * que muestra u oculta la ventana, con el comando `set_pill_visible`.
  */
 export function usePill(): PillView {
   const [{ view }, dispatch] = useReducer(nextPillState, initialPillState);
 
   useEffect(() => {
+    // Evita avisar después de desmontar, si `startup_notice` responde tarde.
+    let active = true;
     const listeners = [
       listen<StatePayload>(STATE_CHANGED, (event) => {
         dispatch({ type: "session", payload: event.payload });
@@ -30,8 +35,26 @@ export function usePill(): PillView {
       listen<AudioLevelPayload>(AUDIO_LEVEL, (event) => {
         dispatch({ type: "level", level: event.payload.level });
       }),
+      listen<NoticePayload>(APP_NOTICE, (event) => {
+        dispatch({ type: "notice", notice: event.payload.notice });
+      }),
     ];
+    // El aviso del arranque puede salir antes de que la píldora escuche: se pide
+    // al cargar. Si llega por los dos caminos, solo se reinicia su temporizador.
+    invoke<NoticeName | null>("startup_notice")
+      .then((notice) => {
+        if (active && notice !== null) {
+          dispatch({ type: "notice", notice });
+        }
+      })
+      .catch((error: unknown) => {
+        console.error(
+          "dicta-me: no se pudo leer el aviso del arranque.",
+          error,
+        );
+      });
     return () => {
+      active = false;
       for (const listener of listeners) {
         void listener.then((unlisten) => {
           unlisten();
