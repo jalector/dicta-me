@@ -40,7 +40,7 @@ confidence-threshold = 0.8
 # Cada plugin de Tauri que se agregue (por ejemplo tauri-plugin-global-shortcut
 # en M3) se suma a los wrappers de `tauri` en el mismo PR.
 deny = [
-  { crate = "tauri", wrappers = ["dicta-desktop", "tauri-plugin-global-shortcut"] },
+  { crate = "tauri", wrappers = ["dicta-desktop", "tauri-plugin-global-shortcut", "tauri-plugin-single-instance"] },
   { crate = "cpal", wrappers = ["dicta-adapters"] },
   { crate = "enigo", wrappers = ["dicta-adapters"] },
   { crate = "arboard", wrappers = ["dicta-adapters"] },

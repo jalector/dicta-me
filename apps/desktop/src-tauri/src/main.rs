@@ -6,53 +6,103 @@
 
 mod events;
 mod hotkey;
+mod notices;
+mod pill;
+mod state;
+mod tray;
 
 use std::fmt;
 use std::fs;
+use std::io;
 use std::path::PathBuf;
+use std::sync::PoisonError;
+use std::thread;
 
 use dicta_adapters::audio::CpalAudioSource;
 use dicta_adapters::clipboard::system_inserter;
 use dicta_adapters::models::{VAD_MODEL_FILE, model_file, models_dir};
 use dicta_adapters::storage::{JsonHistoryRepository, JsonSettingsRepository};
 use dicta_adapters::whisper::{WhisperConfig, WhisperTranscriber, default_threads};
+use dicta_core::error::CoreError;
 use dicta_core::ports::SettingsRepository;
 use dicta_core::session::{DictationSession, SessionConfig, SessionPorts};
 use tauri::{AppHandle, Manager};
 
-use crate::events::TauriSessionObserver;
+use crate::events::{TauriSessionObserver, level_emitter};
 use crate::hotkey::TauriHotkeyListener;
-
-/// Devuelve la versión del núcleo; la ventana provisional la muestra.
-#[tauri::command]
-fn core_version() -> &'static str {
-    dicta_core::VERSION
-}
+use crate::notices::Notice;
+use crate::state::{AppState, AppStatus, StartFailure};
 
 fn main() {
     tauri::Builder::default()
+        // Va antes que los demás plugins: la segunda copia se cierra aquí, sin
+        // registrar el atajo ni crear otro icono en la bandeja (ADR 0020). El
+        // callback corre en la primera copia, en el hilo principal.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            notices::emit_notice(app, Notice::AlreadyRunning);
+        }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .manage(AppState::new())
         .setup(|app| {
-            // Sin dictado, la app sigue abierta con la ventana provisional. Los avisos
-            // visibles llegan con M4.
-            match start_dictation(app.handle()) {
-                Ok(session) => {
-                    app.manage(session);
-                }
-                Err(e) => eprintln!("dicta-me: {e}"),
-            }
+            // Tauri ya creó la ventana de la píldora, oculta, desde `tauri.conf.json`.
+            pill::ignore_clicks(app.handle())?;
+            // La bandeja se crea en `Starting` y responde mientras carga el modelo.
+            tray::create(app.handle())?;
+            spawn_startup(app.handle().clone())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![core_version])
+        .invoke_handler(tauri::generate_handler![
+            pill::set_pill_visible,
+            notices::startup_notice
+        ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la app de Tauri");
+}
+
+/// Arranca el dictado en el hilo `dicta-arranque`, para que la bandeja responda
+/// mientras carga el modelo (ADR 0020).
+///
+/// Sin dictado, la app sigue abierta: la píldora avisa el motivo y la bandeja queda
+/// gris con él.
+fn spawn_startup(app: AppHandle) -> io::Result<()> {
+    thread::Builder::new()
+        .name("dicta-arranque".into())
+        .spawn(move || {
+            let state = app.state::<AppState>();
+            // El candado queda tomado hasta terminar el arranque: la salida lo espera.
+            let mut session = state
+                .session()
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let changed = match start_dictation(&app) {
+                Ok(started) => {
+                    *session = Some(started);
+                    state.started()
+                }
+                Err(e) => {
+                    // El detalle, como la ruta del modelo, solo sale en stderr.
+                    eprintln!("dicta-me: {e}");
+                    state.start_failed(StartFailure::from(&e))
+                }
+            };
+            if let Some(status) = changed {
+                tray::refresh(&app);
+                if let AppStatus::Unavailable(failure) = status {
+                    notices::emit_notice(&app, Notice::from(failure));
+                }
+            }
+        })?;
+    Ok(())
 }
 
 /// Motivo por el que la app sigue sin dictado.
 enum StartError {
     /// Falta el modelo de voz o el del VAD en la carpeta `models/`.
     MissingModel(PathBuf),
-    /// Falló la carpeta de datos, la carga del modelo o el arranque de la sesión.
+    /// No se pudo registrar el atajo, por ejemplo porque otra app lo usa.
+    Hotkey(String),
+    /// Falló la carpeta de datos, los ajustes, la carga del modelo o el arranque de
+    /// la sesión.
     Failed(String),
 }
 
@@ -64,7 +114,18 @@ impl fmt::Display for StartError {
                 "falta el modelo de voz {}. Descárgalo como indica la sección «Modelos» del README.",
                 path.display()
             ),
-            Self::Failed(detail) => write!(f, "no se pudo iniciar el dictado. {detail}"),
+            Self::Hotkey(detail) | Self::Failed(detail) => {
+                write!(f, "no se pudo iniciar el dictado. {detail}")
+            }
+        }
+    }
+}
+
+impl From<CoreError> for StartError {
+    fn from(error: CoreError) -> Self {
+        match error {
+            CoreError::Hotkey(_) => Self::Hotkey(error.to_string()),
+            other => failed(other),
         }
     }
 }
@@ -75,8 +136,8 @@ fn failed(error: impl fmt::Display) -> StartError {
 
 /// Crea los adaptadores reales y arranca la sesión de dictado.
 ///
-/// Carga el modelo de voz en el hilo principal: la ventana tarda en aparecer lo que
-/// tarda la carga, menos de 1 s con el modelo rápido.
+/// Corre en el hilo `dicta-arranque`: cargar el modelo tarda menos de 1 s con el
+/// modelo rápido, pero no retrasa la ventana.
 fn start_dictation(app: &AppHandle) -> Result<DictationSession, StartError> {
     let data_dir = app.path().app_data_dir().map_err(failed)?;
     let models = models_dir(&data_dir);
@@ -109,7 +170,10 @@ fn start_dictation(app: &AppHandle) -> Result<DictationSession, StartError> {
 
     DictationSession::start(
         SessionPorts {
-            audio: Box::new(CpalAudioSource::new(settings.microphone)),
+            // El nivel de audio alimenta la onda de la píldora (ADR 0018).
+            audio: Box::new(
+                CpalAudioSource::new(settings.microphone).with_level(level_emitter(app.clone())),
+            ),
             transcriber: Box::new(transcriber),
             inserter: Box::new(system_inserter()),
             hotkeys: Box::new(TauriHotkeyListener::new(app.clone())),
@@ -119,5 +183,6 @@ fn start_dictation(app: &AppHandle) -> Result<DictationSession, StartError> {
         },
         SessionConfig::default(),
     )
-    .map_err(failed)
+    // Un atajo que no se pudo registrar se distingue del resto de fallos.
+    .map_err(StartError::from)
 }

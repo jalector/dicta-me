@@ -1,8 +1,8 @@
-import "./App.css";
-import { PlaceholderWindow } from "./components/PlaceholderWindow";
+import { Pill } from "./components/Pill";
 
+/** La app no tiene ventana principal: solo la píldora flotante (RF-05). */
 function App() {
-  return <PlaceholderWindow />;
+  return <Pill />;
 }
 
 export default App;

@@ -1,18 +1,27 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import App from "./App";
 
 describe("App", () => {
-  it("rnf06_renders_app_title", async () => {
-    mockIPC((cmd) => (cmd === "core_version" ? "0.1.0" : undefined));
+  it("rf05_app_shows_nothing_until_dictation", async () => {
+    const commands: string[] = [];
+    mockIPC(
+      (cmd) => {
+        commands.push(cmd);
+        // El arranque salió bien: no hay aviso.
+        return null;
+      },
+      { shouldMockEvents: true },
+    );
 
-    render(<App />);
+    const { container } = render(<App />);
+    // Deja responder a `startup_notice`.
+    await act(async () => {});
 
-    expect(
-      screen.getByRole("heading", { name: "dicta-me" }),
-    ).toBeInTheDocument();
-    // Espera la respuesta del comando para no dejar actualizaciones pendientes.
-    expect(await screen.findByText("Núcleo v0.1.0")).toBeInTheDocument();
+    expect(commands).toContain("startup_notice");
+    expect(container).toBeEmptyDOMElement();
+    // La ventana sigue oculta: nadie pidió mostrarla.
+    expect(commands).not.toContain("set_pill_visible");
   });
 });

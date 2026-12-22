@@ -12,9 +12,19 @@
   "app": {
     "windows": [
       {
+        "label": "pill",
         "title": "dicta-me",
-        "width": 800,
-        "height": 600
+        "width": 420,
+        "height": 64,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "decorations": false,
+        "shadow": false,
+        "resizable": false,
+        "visible": false,
+        "focus": false,
+        "focusable": false
       }
     ],
     "security": {

@@ -117,7 +117,7 @@ La app transcribe con whisper.cpp, sin internet. Necesita dos archivos en la car
 | `ggml-small-q5_1.bin` | Modelo preciso (opcional) | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin | 190 085 487 | `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb` |
 | `ggml-silero-v6.2.0.bin` | Detección de voz (VAD Silero) | https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin | 885 098 | `2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987` |
 
-En M3 se bajan a mano. A partir de M4, la app los descarga en el primer arranque (RF-08).
+Por ahora se bajan a mano. La descarga en el primer arranque (RF-08) llega con SPEC 06, el último spec de M4. Sin el modelo, la app abre igual y la píldora avisa «Sin dictado: falta el modelo de voz».
 
 Windows (PowerShell):
 

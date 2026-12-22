@@ -99,10 +99,12 @@ dicta-me vive en la bandeja del sistema y solo aparece mientras se dicta. No hay
 **Flujo de un dictado:**
 
 1. El usuario pone el cursor donde quiere escribir (un correo, un chat, un documento).
-2. Mantiene Ctrl+Alt+Espacio. Aparece una píldora flotante abajo al centro con "Escuchando" y una onda de audio.
+2. Mantiene Ctrl+Alt+Espacio. Aparece una píldora flotante abajo al centro del monitor principal, por encima de la barra de tareas, con "Escuchando" y una onda de audio. La píldora no le quita el foco a la app donde se va a pegar.
 3. Habla y suelta la tecla. La píldora cambia a "Transcribiendo".
 4. El texto se pega en el cursor y la píldora muestra "Listo" durante un segundo antes de ocultarse.
-5. Si algo falla (sin micrófono, nada reconocido, pegado fallido), la píldora muestra el error en rojo y el texto queda en el historial.
+5. Si algo falla (sin micrófono, nada reconocido, pegado fallido), la píldora muestra el error en rojo durante 4 segundos y el texto queda en el historial. Un dictado nuevo reemplaza el error de inmediato (ADR 0019).
+
+Si el dictado no puede arrancar (falta el modelo, el atajo está ocupado u otro fallo), la píldora también aparece al abrir la app: muestra el motivo en rojo durante 4 segundos y el icono de la bandeja queda gris con ese motivo (ADR 0019).
 
 **Primer arranque:**
 
@@ -114,7 +116,7 @@ dicta-me vive en la bandeja del sistema y solo aparece mientras se dicta. No hay
 
 | Superficie | Qué muestra | Cuándo aparece |
 | --- | --- | --- |
-| Píldora flotante | Estado del dictado y nivel de audio | Solo mientras se dicta |
+| Píldora flotante | Estado del dictado y nivel de audio, o un aviso de la app | Mientras se dicta, o unos segundos con un aviso |
 | Menú de la bandeja | Pausar, historial, ajustes, salir | Clic en el icono |
 | Ventana de ajustes e historial | Pestañas: General (atajo, modo), Audio (micrófono), Modelo, Diccionario, Historial | Desde el menú |
 
@@ -130,10 +132,10 @@ El patrón principal es la **arquitectura hexagonal (puertos y adaptadores)**. E
 flowchart TB
   subgraph UI["Interfaz: Tauri 2 + React (MVVM)"]
     Pildora["Píldora flotante"]
-    Bandeja["Menú de la bandeja"]
     Ajustes["Ajustes e historial"]
     VM["ViewModels (hooks de React)"]
   end
+  Bandeja["Menú de la bandeja (src-tauri)"]
   subgraph Core["Núcleo: crate dicta-core en Rust, sin dependencias de plataforma"]
     Session["DictationSession + máquina de estados"]
     PAudio["AudioSource"]
@@ -152,9 +154,9 @@ flowchart TB
     AObs["Emisor de eventos de Tauri (src-tauri)"]
   end
   Pildora --> VM
-  Bandeja --> VM
   Ajustes --> VM
   VM -- "comandos de Tauri" --> Session
+  Bandeja -- "pausar, activar y salir" --> Session
   Session --> PAudio
   Session --> PSTT
   Session --> PIns
@@ -168,9 +170,17 @@ flowchart TB
   ARepo -. implementa .-> PRepo
   AObs -. implementa .-> PObs
   AObs -- "eventos de Tauri" --> VM
+  AObs -- "estado de la app" --> Bandeja
+  AAudio -- "nivel de audio (evento audio:level)" --> VM
 ```
 
 `main.rs` (en `src-tauri`) crea cada adaptador y lo inyecta en el núcleo. Las pruebas del núcleo usan adaptadores falsos.
+
+La bandeja vive en `src-tauri`, no en React: llama directo a la sesión para pausar, activar y salir, y el observador le avisa cada cambio de estado. Así funciona aunque la ventana web no haya cargado (ADR 0020).
+
+El nivel de audio de la onda no pasa por el núcleo: el adaptador de micrófono lo entrega a un callback, y `src-tauri` lo emite como el evento `audio:level`. Es un número de 0 a 1; el audio nunca sale del adaptador (ADR 0018).
+
+Si el dictado no puede arrancar, `src-tauri` emite el evento `app:notice` y la píldora muestra el motivo. Como el evento puede salir antes de que la ventana cargue, la píldora también pide el comando `startup_notice` al cargar (ADR 0019).
 
 `dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016).
 
@@ -277,8 +287,8 @@ dicta-me/
     dicta-cli/           # CLI de medición: bench y dictate (puerta de latencia, RNF-01)
   apps/
     desktop/             # una sola app de Tauri para Windows y macOS
-      src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri
-      src/               # React + TypeScript: píldora, bandeja, ajustes, historial
+      src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri; bandeja del sistema
+      src/               # React + TypeScript: píldora, ajustes, historial
   docs/
     especificacion.md    # este documento
     adr/                 # decisiones de arquitectura
@@ -368,6 +378,14 @@ flowchart TB
 | M4 · Interfaz | Píldora flotante, menú en la bandeja, ajustes, historial, pestaña del diccionario personal, modo alternar, descarga del modelo y primer arranque | RF-05 a RF-11 | RF-05 a RF-11 se pueden probar a mano en Windows |
 | M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver y lista manual con las 4 apps del alcance | RNF-02, RNF-05 | Los criterios de "El MVP está terminado cuando" pasan |
 | M6 · Despliegue | Instalador NSIS firmado y publicación en GitHub Releases | RNF-07 | Una persona instala y dicta en menos de 3 minutos |
+
+M4 se desarrolla en tres specs de `specs/`:
+
+| Spec | Contenido | Requerimientos |
+| --- | --- | --- |
+| SPEC 04 | Píldora flotante, menú de la bandeja e instancia única | RF-05, RF-06 |
+| SPEC 05 | Ventana de ajustes, historial, diccionario y modo alternar | RF-07, RF-09, RF-10, RF-11 |
+| SPEC 06 | Descarga de modelos, pestaña Modelo y primer arranque | RF-08 |
 
 Si al terminar M3 la latencia supera 3 s, se optimiza la configuración de whisper.cpp (hilos, VAD, cuantización) hasta cumplir RNF-01 antes de empezar M4.
 

@@ -1,7 +1,8 @@
-//! Micrófono con cpal (RF-02).
+//! Micrófono con cpal (RF-02) y nivel de audio para la onda de la píldora (RF-05).
 //!
 //! El micrófono solo está abierto entre `start` y `stop`. El audio vive en memoria
-//! y nunca se escribe en disco ni sale del equipo (RNF-03). Ver ADR 0013.
+//! y nunca se escribe en disco ni sale del equipo (RNF-03). Del adaptador solo sale
+//! el nivel, que es un número. Ver ADR 0013 y ADR 0018.
 
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -14,6 +15,17 @@ use dicta_core::model::AudioBuffer;
 use dicta_core::ports::AudioSource;
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Resampler};
+
+/// Recibe el nivel de audio, de 0.0 a 1.0. Lo llama el hilo de audio de cpal, así
+/// que debe volver rápido.
+pub type LevelCallback = Arc<dyn Fn(f32) + Send + Sync>;
+
+/// Este volumen o menos da un nivel de 0.0.
+pub const LEVEL_FLOOR_DB: f32 = -55.0;
+/// Este volumen o más da un nivel de 1.0.
+pub const LEVEL_CEILING_DB: f32 = -15.0;
+/// Niveles por segundo mientras graba: una ventana de 50 ms cada uno.
+pub const LEVELS_PER_SECOND: u32 = 20;
 
 /// Muestras mono a la frecuencia del micrófono, más el primer error del stream.
 #[derive(Default)]
@@ -36,6 +48,7 @@ struct Recording {
 /// `start` y lo cierra en `stop` (ADR 0010).
 pub struct CpalAudioSource {
     microphone: Option<String>,
+    on_level: Option<LevelCallback>,
     recording: Option<Recording>,
 }
 
@@ -45,8 +58,16 @@ impl CpalAudioSource {
     pub fn new(microphone: Option<String>) -> Self {
         Self {
             microphone,
+            on_level: None,
             recording: None,
         }
+    }
+
+    /// Avisa el nivel de audio a `on_level` 20 veces por segundo mientras graba
+    /// (RF-05). Sin esta llamada, el adaptador no mide el nivel.
+    pub fn with_level(mut self, on_level: LevelCallback) -> Self {
+        self.on_level = Some(on_level);
+        self
     }
 }
 
@@ -60,11 +81,12 @@ impl AudioSource for CpalAudioSource {
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
         let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, String>>();
         let microphone = self.microphone.clone();
+        let on_level = self.on_level.clone();
         let sink = Arc::clone(&captured);
 
         let thread = std::thread::Builder::new()
             .name("dicta-microfono".into())
-            .spawn(move || record(microphone, sink, ready_tx, stop_rx))
+            .spawn(move || record(microphone, sink, on_level, ready_tx, stop_rx))
             .map_err(|e| {
                 CoreError::Audio(format!("no se pudo crear el hilo del micrófono: {e}"))
             })?;
@@ -122,10 +144,11 @@ impl AudioSource for CpalAudioSource {
 fn record(
     microphone: Option<String>,
     sink: Arc<Mutex<Captured>>,
+    on_level: Option<LevelCallback>,
     ready: Sender<Result<u32, String>>,
     stop: Receiver<()>,
 ) {
-    let stream = match open_stream(microphone.as_deref(), sink) {
+    let stream = match open_stream(microphone.as_deref(), sink, on_level) {
         Ok((stream, sample_rate)) => {
             let _ = ready.send(Ok(sample_rate));
             stream
@@ -143,6 +166,7 @@ fn record(
 fn open_stream(
     microphone: Option<&str>,
     sink: Arc<Mutex<Captured>>,
+    on_level: Option<LevelCallback>,
 ) -> Result<(cpal::Stream, u32), String> {
     let host = cpal::default_host();
     let device = find_device(&host, microphone)
@@ -155,13 +179,13 @@ fn open_stream(
     let sample_rate = config.sample_rate;
 
     let stream = match format {
-        SampleFormat::I8 => build::<i8>(&device, config, sink),
-        SampleFormat::I16 => build::<i16>(&device, config, sink),
-        SampleFormat::I32 => build::<i32>(&device, config, sink),
-        SampleFormat::U8 => build::<u8>(&device, config, sink),
-        SampleFormat::U16 => build::<u16>(&device, config, sink),
-        SampleFormat::F32 => build::<f32>(&device, config, sink),
-        SampleFormat::F64 => build::<f64>(&device, config, sink),
+        SampleFormat::I8 => build::<i8>(&device, config, sink, on_level),
+        SampleFormat::I16 => build::<i16>(&device, config, sink, on_level),
+        SampleFormat::I32 => build::<i32>(&device, config, sink, on_level),
+        SampleFormat::U8 => build::<u8>(&device, config, sink, on_level),
+        SampleFormat::U16 => build::<u16>(&device, config, sink, on_level),
+        SampleFormat::F32 => build::<f32>(&device, config, sink, on_level),
+        SampleFormat::F64 => build::<f64>(&device, config, sink, on_level),
         other => Err(format!("formato de audio no compatible: {other:?}")),
     }?;
     stream
@@ -187,20 +211,27 @@ fn build<T>(
     device: &cpal::Device,
     config: StreamConfig,
     sink: Arc<Mutex<Captured>>,
+    on_level: Option<LevelCallback>,
 ) -> Result<cpal::Stream, String>
 where
     T: SizedSample,
     f32: FromSample<T>,
 {
     let channels = config.channels;
+    let mut level = on_level.map(|on_level| (LevelMeter::new(config.sample_rate), on_level));
     let errors = Arc::clone(&sink);
     device
         .build_input_stream::<T, _, _>(
             config,
             move |data: &[T], _| {
                 let floats: Vec<f32> = data.iter().map(|s| f32::from_sample(*s)).collect();
+                let mono = to_mono(&floats, channels);
                 if let Ok(mut captured) = sink.lock() {
-                    captured.samples.extend(to_mono(&floats, channels));
+                    captured.samples.extend_from_slice(&mono);
+                }
+                // Fuera del candado, para que el callback del nivel no retrase a `stop`.
+                if let Some((meter, on_level)) = level.as_mut() {
+                    meter.push(&mono, &**on_level);
                 }
             },
             move |error| {
@@ -213,6 +244,49 @@ where
             None,
         )
         .map_err(|e| format!("no se pudo abrir el micrófono: {e}"))
+}
+
+/// Convierte el RMS de una ventana en un nivel de 0.0 a 1.0. Lo pasa a decibelios y
+/// lleva de forma lineal `LEVEL_FLOOR_DB` a 0.0 y `LEVEL_CEILING_DB` a 1.0.
+pub fn level_from_rms(rms: f32) -> f32 {
+    if rms.is_nan() || rms <= 0.0 {
+        return 0.0;
+    }
+    let db = 20.0 * rms.log10();
+    ((db - LEVEL_FLOOR_DB) / (LEVEL_CEILING_DB - LEVEL_FLOOR_DB)).clamp(0.0, 1.0)
+}
+
+/// Mide el nivel del audio mono en ventanas de 50 ms (RF-05).
+pub struct LevelMeter {
+    window: usize,
+    sum_squares: f32,
+    count: usize,
+}
+
+impl LevelMeter {
+    /// `sample_rate` es la frecuencia de las muestras que recibe `push`.
+    pub fn new(sample_rate: u32) -> Self {
+        Self {
+            window: (sample_rate / LEVELS_PER_SECOND).max(1) as usize,
+            sum_squares: 0.0,
+            count: 0,
+        }
+    }
+
+    /// Acumula las muestras y llama a `on_level` una vez por cada ventana de 50 ms
+    /// completa. Lo que sobra cuenta para la ventana de la siguiente llamada.
+    pub fn push(&mut self, mono: &[f32], on_level: &dyn Fn(f32)) {
+        for sample in mono {
+            self.sum_squares += sample * sample;
+            self.count += 1;
+            if self.count == self.window {
+                let rms = (self.sum_squares / self.count as f32).sqrt();
+                on_level(level_from_rms(rms));
+                self.sum_squares = 0.0;
+                self.count = 0;
+            }
+        }
+    }
 }
 
 /// Mezcla audio intercalado a mono promediando los canales.
