@@ -1,6 +1,6 @@
 # SPEC 04 — M4 · Píldora y bandeja
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 02, SPEC 03
 > **Fecha:** 2026-12-15
 > **Requerimientos:** RF-05, RF-06, RNF-08
@@ -363,42 +363,42 @@ Las pruebas a mano usan el atajo de `settings.json`. En la PC de desarrollo es C
 
 **Píldora (RF-05), con `pnpm --dir apps/desktop tauri dev`:**
 
-- [ ] Al arrancar sin errores no se abre ninguna ventana, y la píldora no se ve hasta dictar.
-- [ ] Al mantener el atajo aparece «Escuchando» abajo al centro del monitor principal, por encima de la barra de tareas.
-- [ ] La onda sube al hablar y baja al callar.
-- [ ] Al soltar el atajo muestra «Transcribiendo». Después de pegar, muestra «Listo» durante 1 segundo y se oculta.
-- [ ] Durante un dictado completo en Bloc de notas y en Chrome, la app de destino nunca pierde el foco y el texto se pega donde estaba el cursor.
-- [ ] Un clic sobre la píldora llega a la ventana que está debajo.
-- [ ] La píldora no aparece en la barra de tareas ni en Alt+Tab.
-- [ ] Un dictado en silencio muestra «No se reconoció ninguna voz» en rojo durante 4 segundos.
-- [ ] Empezar otro dictado mientras se ve un error muestra «Escuchando» de inmediato.
-- [ ] Con Windows en tema claro la píldora es clara, y en tema oscuro es oscura.
-- [ ] Con `"mode": "toggle"` en `settings.json`, la píldora muestra los mismos estados.
+- [x] Al arrancar sin errores no se abre ninguna ventana, y la píldora no se ve hasta dictar.
+- [x] Al mantener el atajo aparece «Escuchando» abajo al centro del monitor principal, por encima de la barra de tareas.
+- [x] La onda sube al hablar y baja al callar.
+- [x] Al soltar el atajo muestra «Transcribiendo». Después de pegar, muestra «Listo» durante 1 segundo y se oculta.
+- [x] Durante un dictado completo en Bloc de notas y en Chrome, la app de destino nunca pierde el foco y el texto se pega donde estaba el cursor.
+- [x] Un clic sobre la píldora llega a la ventana que está debajo.
+- [x] La píldora no aparece en la barra de tareas ni en Alt+Tab.
+- [x] Un dictado en silencio muestra «No se reconoció ninguna voz» en rojo durante 4 segundos.
+- [x] Empezar otro dictado mientras se ve un error muestra «Escuchando» de inmediato.
+- [x] Con Windows en tema claro la píldora es clara, y en tema oscuro es oscura.
+- [x] Con `"mode": "toggle"` en `settings.json`, la píldora muestra los mismos estados.
 
 **Bandeja (RF-06):**
 
-- [ ] El menú muestra Pausar, Historial, Ajustes y Salir. Historial y Ajustes están desactivados.
-- [ ] Después de Pausar, el atajo no graba, el icono es gris, el texto dice «dicta-me: en pausa» y el menú ofrece Activar.
-- [ ] Después de Activar, el atajo vuelve a grabar y el icono recupera el color.
-- [ ] Salir en reposo cierra la app y quita el icono de la bandeja.
-- [ ] Salir mientras se transcribe pega el texto, lo guarda en `history.json` y después cierra la app (RNF-08).
+- [x] El menú muestra Pausar, Historial, Ajustes y Salir. Historial y Ajustes están desactivados.
+- [x] Después de Pausar, el atajo no graba, el icono es gris, el texto dice «dicta-me: en pausa» y el menú ofrece Activar.
+- [x] Después de Activar, el atajo vuelve a grabar y el icono recupera el color.
+- [x] Salir en reposo cierra la app y quita el icono de la bandeja.
+- [x] Salir mientras se transcribe pega el texto, lo guarda en `history.json` y después cierra la app (RNF-08).
 
 **Arranque e instancia única:**
 
-- [ ] Con el modelo renombrado, la píldora muestra «Sin dictado: falta el modelo de voz» durante 4 segundos y la bandeja queda gris con ese motivo.
-- [ ] Con un atajo ocupado por otra app, la píldora muestra «Sin dictado: el atajo no está disponible».
-- [ ] En los dos casos, Pausar está desactivado y Salir funciona.
-- [ ] Abrir dicta-me por segunda vez deja un solo icono en la bandeja, y la píldora muestra «dicta-me ya está abierto».
+- [x] Con el modelo renombrado, la píldora muestra «Sin dictado: falta el modelo de voz» durante 4 segundos y la bandeja queda gris con ese motivo.
+- [x] Con un atajo ocupado por otra app, la píldora muestra «Sin dictado: el atajo no está disponible».
+- [x] En los dos casos, Pausar está desactivado y Salir funciona.
+- [x] Abrir dicta-me por segunda vez deja un solo icono en la bandeja, y la píldora muestra «dicta-me ya está abierto».
 
 **Código, pruebas y documentación:**
 
-- [ ] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
-- [ ] `crates/dicta-core/src/` solo cambia en el comentario de `VERSION`.
-- [ ] El repositorio ya no contiene `PlaceholderWindow`, `useCoreVersion` ni `core_version` fuera de `specs/` y `docs/`.
-- [ ] `deny.toml` suma `tauri-plugin-single-instance` a los `wrappers` de `tauri`, y `cargo deny check` pasa.
-- [ ] Las secciones 5, 6.1, 6.5 y 9 de `docs/especificacion.md`, `CLAUDE.md` y `README.md` reflejan este spec.
-- [ ] `docs/adr/` contiene los ADR `0018` a `0020`, cada uno con las secciones Contexto, Decisión y Consecuencias.
-- [ ] `ci (windows-latest)`, `ci (macos-latest)` y `latency (windows-latest)` quedan en verde en el PR, que cita RF-05, RF-06 y RNF-08.
+- [x] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
+- [x] `crates/dicta-core/src/` solo cambia en el comentario de `VERSION`.
+- [x] El repositorio ya no contiene `PlaceholderWindow`, `useCoreVersion` ni `core_version` fuera de `specs/` y `docs/`.
+- [x] `deny.toml` suma `tauri-plugin-single-instance` a los `wrappers` de `tauri`, y `cargo deny check` pasa.
+- [x] Las secciones 5, 6.1, 6.5 y 9 de `docs/especificacion.md`, `CLAUDE.md` y `README.md` reflejan este spec.
+- [x] `docs/adr/` contiene los ADR `0018` a `0020`, cada uno con las secciones Contexto, Decisión y Consecuencias.
+- [x] `ci (windows-latest)`, `ci (macos-latest)` y `latency (windows-latest)` quedan en verde en el PR, que cita RF-05, RF-06 y RNF-08.
 
 ## 6. Decisiones
 
