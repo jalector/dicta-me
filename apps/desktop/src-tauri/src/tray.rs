@@ -186,16 +186,16 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
 /// Pausa o reanuda la sesión (RF-06). La opción del menú cambia cuando la sesión
 /// avisa `Paused` o `Idle`, no aquí.
 ///
-/// Corre en el hilo principal, que nunca espera el candado de la sesión: si el hilo
-/// de arranque o el de salida lo tienen, el clic se ignora.
+/// Corre en el hilo principal, que nunca espera el candado de la sesión: si otro hilo
+/// la está arrancando, reiniciando o cerrando, el clic se ignora.
 fn toggle_pause(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let session = match state.session().try_lock() {
-        Ok(session) => session,
+    let runtime = match state.runtime().try_lock() {
+        Ok(runtime) => runtime,
         Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
         Err(TryLockError::WouldBlock) => return,
     };
-    let Some(session) = session.as_ref() else {
+    let Some(session) = runtime.session.as_ref() else {
         return;
     };
     match state.status() {
@@ -218,11 +218,12 @@ fn quit(app: &AppHandle) {
         .name("dicta-salida".into())
         .spawn(move || {
             let state = handle.state::<AppState>();
-            // Espera al hilo de arranque si todavía está cargando el modelo.
+            // Espera al hilo que esté arrancando o reiniciando la sesión.
             let session = state
-                .session()
+                .runtime()
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
+                .session
                 .take();
             // Soltar la sesión descarta una grabación en curso y espera a que termine
             // la transcripción, con su historial y su pegado.

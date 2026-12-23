@@ -1,10 +1,14 @@
-//! Estado de la app: la sesión de dictado y en qué punto está la app (RF-06).
+//! Estado de la app: la sesión de dictado, el modelo cargado y en qué punto está la
+//! app (RF-06, RF-07).
 //!
 //! `AppStatus` resume el arranque, los cambios de estado de la sesión y la salida.
-//! La bandeja lo muestra. Ver ADR 0020.
+//! La bandeja lo muestra (ADR 0020), y el reinicio de la sesión espera sus cambios
+//! (ADR 0022).
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Condvar, Mutex, PoisonError};
 
+use dicta_adapters::whisper::SharedTranscriber;
+use dicta_core::model::ModelChoice;
 use dicta_core::session::DictationSession;
 use dicta_core::state::SessionState;
 
@@ -61,28 +65,74 @@ impl From<SessionState> for AppStatus {
     }
 }
 
+/// Modelo de voz en memoria. Sobrevive a la sesión que lo usa.
+pub struct LoadedModel {
+    pub choice: ModelChoice,
+    pub transcriber: SharedTranscriber,
+}
+
+/// Lo que está en marcha: la sesión y el modelo que reutiliza la siguiente.
+#[derive(Default)]
+pub struct Runtime {
+    pub session: Option<DictationSession>,
+    pub model: Option<LoadedModel>,
+}
+
+/// `AppStatus` y cuántas veces ha cambiado.
+struct StatusCell {
+    status: AppStatus,
+    changes: u64,
+}
+
 /// Estado compartido de la app. Vive en el estado administrado de Tauri.
 pub struct AppState {
-    /// El hilo de arranque guarda aquí la sesión y toma el candado hasta terminar.
-    session: Mutex<Option<DictationSession>>,
-    status: Mutex<AppStatus>,
+    /// El hilo que arranca, reinicia o cierra la sesión toma el candado hasta
+    /// terminar. El hilo principal nunca lo espera.
+    runtime: Mutex<Runtime>,
+    status: Mutex<StatusCell>,
+    /// Avisa cada cambio de `status` a quien espera en `wait_change`.
+    changed: Condvar,
 }
 
 impl AppState {
     /// La app empieza en `Starting` y sin sesión.
     pub fn new() -> Self {
         Self {
-            session: Mutex::new(None),
-            status: Mutex::new(AppStatus::Starting),
+            runtime: Mutex::new(Runtime::default()),
+            status: Mutex::new(StatusCell {
+                status: AppStatus::Starting,
+                changes: 0,
+            }),
+            changed: Condvar::new(),
         }
     }
 
-    pub fn session(&self) -> &Mutex<Option<DictationSession>> {
-        &self.session
+    pub fn runtime(&self) -> &Mutex<Runtime> {
+        &self.runtime
     }
 
     pub fn status(&self) -> AppStatus {
-        *self.status.lock().unwrap_or_else(PoisonError::into_inner)
+        self.snapshot().0
+    }
+
+    /// Estado actual y número de cambios hasta ahora, para `wait_change`.
+    pub fn snapshot(&self) -> (AppStatus, u64) {
+        let cell = self.status.lock().unwrap_or_else(PoisonError::into_inner);
+        (cell.status, cell.changes)
+    }
+
+    /// Bloquea hasta que haya un cambio posterior a `seen` y devuelve el estado y el
+    /// número de cambios.
+    ///
+    /// Compara el número y no el estado: así ve también un cambio que va y vuelve,
+    /// como `Ready` → `Busy` → `Ready`. Nunca se llama desde el hilo principal.
+    pub fn wait_change(&self, seen: u64) -> (AppStatus, u64) {
+        let cell = self.status.lock().unwrap_or_else(PoisonError::into_inner);
+        let cell = self
+            .changed
+            .wait_while(cell, |cell| cell.changes == seen)
+            .unwrap_or_else(PoisonError::into_inner);
+        (cell.status, cell.changes)
     }
 
     /// La sesión arrancó. Pasa a `Ready` solo si la app sigue en `Starting`: un
@@ -95,6 +145,15 @@ impl AppState {
     pub fn start_failed(&self, failure: StartFailure) -> Option<AppStatus> {
         self.update(|current| {
             (current == AppStatus::Starting).then_some(AppStatus::Unavailable(failure))
+        })
+    }
+
+    /// La sesión se va a reiniciar. Solo desde `Paused` o `Unavailable`, donde no hay
+    /// ningún dictado en curso (ADR 0022).
+    pub fn restarting(&self) -> Option<AppStatus> {
+        self.update(|current| {
+            matches!(current, AppStatus::Paused | AppStatus::Unavailable(_))
+                .then_some(AppStatus::Starting)
         })
     }
 
@@ -111,12 +170,14 @@ impl AppState {
     /// Aplica `change` al estado actual y devuelve el estado nuevo si cambió.
     /// `Quitting` es definitivo: ningún cambio lo sustituye.
     fn update(&self, change: impl FnOnce(AppStatus) -> Option<AppStatus>) -> Option<AppStatus> {
-        let mut status = self.status.lock().unwrap_or_else(PoisonError::into_inner);
-        if *status == AppStatus::Quitting {
+        let mut cell = self.status.lock().unwrap_or_else(PoisonError::into_inner);
+        if cell.status == AppStatus::Quitting {
             return None;
         }
-        let next = change(*status).filter(|next| *next != *status)?;
-        *status = next;
+        let next = change(cell.status).filter(|next| *next != cell.status)?;
+        cell.status = next;
+        cell.changes += 1;
+        self.changed.notify_all();
         Some(next)
     }
 }
@@ -191,6 +252,49 @@ mod tests {
         quitting.begin_quit();
         assert_eq!(quitting.started(), None);
         assert_eq!(quitting.status(), AppStatus::Quitting);
+    }
+
+    #[test]
+    fn rf07_wait_change_sees_a_status_that_goes_and_returns() {
+        let state = AppState::new();
+        state.started();
+        let (status, seen) = state.snapshot();
+        assert_eq!(status, AppStatus::Ready);
+
+        // Un dictado muy corto termina antes de que alguien empiece a esperar.
+        state.session_changed(SessionState::Recording);
+        state.session_changed(SessionState::Idle);
+
+        // No se bloquea, aunque el estado sea el mismo que antes.
+        let (status, now) = state.wait_change(seen);
+        assert_eq!(status, AppStatus::Ready);
+        assert_eq!(now, seen + 2);
+    }
+
+    #[test]
+    fn rf07_restarting_only_from_paused_or_unavailable() {
+        let paused = AppState::new();
+        paused.session_changed(SessionState::Paused);
+        assert_eq!(paused.restarting(), Some(AppStatus::Starting));
+        // El arranque de la sesión nueva sigue el camino normal.
+        assert_eq!(paused.started(), Some(AppStatus::Ready));
+
+        let unavailable = AppState::new();
+        unavailable.start_failed(StartFailure::Hotkey);
+        assert_eq!(unavailable.restarting(), Some(AppStatus::Starting));
+        assert_eq!(
+            unavailable.start_failed(StartFailure::Other),
+            Some(AppStatus::Unavailable(StartFailure::Other))
+        );
+
+        for session in [SessionState::Idle, SessionState::Recording] {
+            let state = AppState::new();
+            state.session_changed(session);
+            assert_eq!(state.restarting(), None, "{session:?}");
+        }
+        let quitting = AppState::new();
+        quitting.begin_quit();
+        assert_eq!(quitting.restarting(), None);
     }
 
     #[test]
