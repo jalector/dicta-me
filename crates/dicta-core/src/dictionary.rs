@@ -3,6 +3,13 @@
 
 use crate::model::Replacement;
 
+/// Lo que se quita antes de una frase que se reemplaza por un salto de línea. No
+/// incluye `.` `?` `!` ni `…`, porque cierran la frase anterior (ADR 0021).
+const BEFORE_LINE_BREAK: [char; 4] = [' ', ',', ';', ':'];
+
+/// Lo que se quita después de una frase que se reemplaza por un salto de línea.
+const AFTER_LINE_BREAK: [char; 6] = [' ', '.', ',', ';', ':', '…'];
+
 /// Aplica los reemplazos del diccionario al texto.
 ///
 /// - Busca cada `from` sin distinguir mayúsculas.
@@ -10,6 +17,8 @@ use crate::model::Replacement;
 ///   siguiente no son letras ni números.
 /// - Aplica los reemplazos en el orden de la lista, cada uno a todas sus
 ///   apariciones, y pone `to` tal cual.
+/// - Si `to` es solo un salto de línea, o varios, quita también la puntuación y los
+///   espacios que el motor de voz dejó pegados a la frase (ADR 0021).
 /// - Ignora las entradas con `from` vacío.
 pub fn apply(text: &str, dictionary: &[Replacement]) -> String {
     dictionary
@@ -41,6 +50,7 @@ pub fn initial_prompt(dictionary: &[Replacement]) -> Option<String> {
 /// minúsculas cambiaría la longitud en bytes de algunos caracteres y desplazaría
 /// los índices.
 fn replace_phrase(text: &str, from: &str, to: &str) -> String {
+    let line_break = is_line_break(to);
     let chars: Vec<char> = text.chars().collect();
     let pattern: Vec<char> = from.chars().collect();
     let mut result = String::with_capacity(text.len());
@@ -48,14 +58,26 @@ fn replace_phrase(text: &str, from: &str, to: &str) -> String {
 
     while i < chars.len() {
         if matches_whole_at(&chars, i, &pattern) {
+            if line_break {
+                let kept = result.trim_end_matches(BEFORE_LINE_BREAK).len();
+                result.truncate(kept);
+            }
             result.push_str(to);
             i += pattern.len();
+            while line_break && i < chars.len() && AFTER_LINE_BREAK.contains(&chars[i]) {
+                i += 1;
+            }
         } else {
             result.push(chars[i]);
             i += 1;
         }
     }
     result
+}
+
+/// Indica si el reemplazo es solo saltos de línea, como el de "punto y aparte".
+fn is_line_break(to: &str) -> bool {
+    !to.is_empty() && to.chars().all(|c| c == '\n')
 }
 
 /// Indica si `pattern` aparece en `chars` desde `start` como palabra o frase completa.

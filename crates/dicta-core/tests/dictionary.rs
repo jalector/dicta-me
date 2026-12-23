@@ -17,11 +17,11 @@ fn rf11_replaces_whole_phrase_ignoring_case() {
 
     assert_eq!(
         apply("Instala Dicta mi, punto y aparte", &dictionary),
-        "Instala dicta-me, \n"
+        "Instala dicta-me\n"
     );
     assert_eq!(
         apply("PUNTO Y APARTE Hola. Punto Y Aparte", &dictionary),
-        "\n Hola. \n"
+        "\nHola.\n"
     );
 }
 
@@ -56,6 +56,58 @@ fn rf11_applies_replacements_in_list_order() {
 
     assert_eq!(apply("uno, uno", &forward), "tres, tres");
     assert_eq!(apply("uno, uno", &backward), "dos, dos");
+}
+
+#[test]
+fn rf11_line_break_removes_attached_punctuation() {
+    let dictionary = dictionary(&[("punto y aparte", "\n")]);
+    let rows = [
+        // El punto cierra la frase anterior y se conserva.
+        ("Hola. Punto y aparte. Adiós", "Hola.\nAdiós"),
+        // La coma la puso Whisper porque creyó que la frase continuaba.
+        ("Hola, punto y aparte, adiós", "Hola\nadiós"),
+        ("¿Vienes? Punto y aparte. Avisa", "¿Vienes?\nAvisa"),
+        ("Hola. Punto y aparte.", "Hola.\n"),
+    ];
+
+    for (text, expected) in rows {
+        assert_eq!(apply(text, &dictionary), expected, "{text}");
+    }
+}
+
+#[test]
+fn rf11_consecutive_line_breaks_are_kept() {
+    let single = dictionary(&[("punto y aparte", "\n")]);
+    let double = dictionary(&[("párrafo nuevo", "\n\n")]);
+
+    assert_eq!(
+        apply("Hola. Punto y aparte, punto y aparte. Adiós", &single),
+        "Hola.\n\nAdiós"
+    );
+    assert_eq!(
+        apply("Hola. Párrafo nuevo. Adiós", &double),
+        "Hola.\n\nAdiós"
+    );
+}
+
+#[test]
+fn rf11_other_replacements_keep_punctuation() {
+    let dictionary = dictionary(&[
+        ("dicta mi", "dicta-me"),
+        ("coma", ","),
+        // Lleva un salto, pero no es solo un salto: se pone tal cual.
+        ("firma", "Saludos,\nAna"),
+    ]);
+
+    assert_eq!(
+        apply("Abre, dicta mi, por favor.", &dictionary),
+        "Abre, dicta-me, por favor."
+    );
+    assert_eq!(apply("Uno, coma, dos", &dictionary), "Uno, ,, dos");
+    assert_eq!(
+        apply("Gracias. Firma.", &dictionary),
+        "Gracias. Saludos,\nAna."
+    );
 }
 
 #[test]
