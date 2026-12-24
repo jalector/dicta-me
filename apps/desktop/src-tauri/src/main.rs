@@ -5,10 +5,12 @@
 //! y registra los comandos y eventos de Tauri.
 
 mod events;
+mod history;
 mod hotkey;
 mod notices;
 mod pill;
 mod restart;
+mod settings_window;
 mod state;
 mod tray;
 
@@ -57,7 +59,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             pill::set_pill_visible,
-            notices::startup_notice
+            notices::startup_notice,
+            history::recent_history,
+            history::copy_text
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la app de Tauri");
