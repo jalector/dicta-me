@@ -1,6 +1,7 @@
 // Eventos que emite `src-tauri` y tipos de sus payloads. Repiten a mano el
 // contrato de `apps/desktop/src-tauri/src/events.rs`, `notices.rs` y
-// `settings_window.rs` (ADR 0017, ADR 0018, ADR 0019 y ADR 0023).
+// `settings_window.rs` (ADR 0017, ADR 0018, ADR 0019 y ADR 0023), y el de
+// `settings.rs` (ADR 0022).
 
 /** La sesión cambió de estado. Payload: {@link StatePayload}. */
 export const STATE_CHANGED = "session:state-changed";
@@ -12,6 +13,9 @@ export const AUDIO_LEVEL = "audio:level";
 export const APP_NOTICE = "app:notice";
 /** La ventana de ajustes ya estaba abierta y debe cambiar de pestaña. Payload: {@link OpenTabPayload}. */
 export const OPEN_TAB = "settings:open-tab";
+
+/** Se guardó y se aplicó un ajuste, desde cualquier ventana. No lleva datos. */
+export const SETTINGS_CHANGED = "settings:changed";
 
 export type SessionStateName =
   "idle" | "recording" | "transcribing" | "inserting" | "paused" | "error";
@@ -42,6 +46,9 @@ export type NoticeName =
 export interface NoticePayload {
   notice: NoticeName;
 }
+
+/** Modelo de voz: rápido o preciso. */
+export type ModelName = "fast" | "accurate";
 
 /** Pestaña que la bandeja puede pedir. */
 export type OpenTabName = "general" | "history";

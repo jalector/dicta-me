@@ -2,7 +2,7 @@
 // mano el contrato de `history.rs`, `notices.rs` y `settings.rs`, en `apps/desktop/src-tauri/src`
 // (ADR 0022 y ADR 0023).
 import { invoke } from "@tauri-apps/api/core";
-import type { HistoryPayload, NoticeName } from "./events";
+import type { HistoryPayload, ModelName, NoticeName } from "./events";
 
 export type DictationMode = "hold" | "toggle";
 
@@ -17,12 +17,13 @@ export interface SettingsPayload {
   mode: DictationMode;
   /** `null`: micrófono predeterminado del sistema. */
   microphone: string | null;
+  model: ModelName;
   dictionary: Replacement[];
 }
 
 /** Con qué rechazan los comandos `set_*`. */
 export type SettingsError =
-  "hotkeyInvalid" | "hotkeyTaken" | "storage" | "startFailed";
+  "hotkeyInvalid" | "hotkeyTaken" | "modelMissing" | "storage" | "startFailed";
 
 /** Ajustes guardados (RF-07). */
 export function getSettings(): Promise<SettingsPayload> {
@@ -47,6 +48,13 @@ export function setMicrophone(
   microphone: string | null,
 ): Promise<SettingsPayload> {
   return invoke<SettingsPayload>("set_microphone", { microphone });
+}
+
+/**
+ * Cambia a un modelo ya descargado (RF-07). Espera a que termine un dictado en curso.
+ */
+export function setModel(model: ModelName): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_model", { model });
 }
 
 /**

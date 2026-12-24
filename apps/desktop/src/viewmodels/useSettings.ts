@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getSettings,
@@ -5,11 +6,13 @@ import {
   setHotkey,
   setMicrophone,
   setMode,
+  setModel,
   type DictationMode,
   type Replacement,
   type SettingsError,
   type SettingsPayload,
 } from "../ipc/commands";
+import { SETTINGS_CHANGED, type ModelName } from "../ipc/events";
 
 /** Cuánto tarda un cambio antes de explicar que espera a un dictado. */
 export const WAITING_MS = 500;
@@ -17,6 +20,7 @@ export const WAITING_MS = 500;
 const ERROR_MESSAGES: Record<SettingsError, string> = {
   hotkeyInvalid: "Usa Ctrl, Alt o Win con otra tecla, o una tecla F1 a F24",
   hotkeyTaken: "Otra app ya usa ese atajo. Elige otro",
+  modelMissing: "Ese modelo falta o está dañado. Descárgalo otra vez",
   storage: "No se pudieron guardar los ajustes",
   startFailed: "El cambio se guardó, pero el dictado no pudo iniciar",
 };
@@ -38,16 +42,20 @@ export interface SettingsView {
   changeMode: (mode: DictationMode) => void;
   /** `null`: predeterminado del sistema. */
   changeMicrophone: (microphone: string | null) => void;
+  changeModel: (model: ModelName) => void;
   /** Indica si el cambio quedó guardado. */
   changeDictionary: (dictionary: Replacement[]) => Promise<boolean>;
 }
 
 /**
  * ViewModel de los ajustes (RF-07). Cada cambio se guarda y se aplica al instante. Si
- * falla, los controles vuelven a lo que quedó guardado.
+ * falla, los controles vuelven a lo que quedó guardado. También muestra lo que cambian
+ * otra ventana o la descarga de un modelo.
  */
 export function useSettings(): SettingsView {
   const [settings, setSettings] = useState<SettingsPayload | null>(null);
+  // Sube cada vez que hay que leer los ajustes del disco. En 0 todavía no se escucha.
+  const [revision, setRevision] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [applying, setApplying] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -55,10 +63,34 @@ export function useSettings(): SettingsView {
 
   useEffect(() => {
     let active = true;
+    const reload = () => {
+      if (active) {
+        setRevision((current) => current + 1);
+      }
+    };
+    const listener = listen(SETTINGS_CHANGED, reload);
+    // Lee después de empezar a escuchar, para no perder un cambio entre los dos.
+    void listener.then(reload);
+    return () => {
+      active = false;
+      void listener.then((unlisten) => {
+        unlisten();
+      });
+    };
+  }, []);
+
+  useEffect(() => {
+    // Durante un cambio propio se ve el valor nuevo. Lo que haya cambiado mientras
+    // tanto se lee al terminar.
+    if (revision === 0 || applying) {
+      return;
+    }
+    let active = true;
     getSettings()
       .then((loaded) => {
         if (active) {
           setSettings(loaded);
+          setLoadFailed(false);
         }
       })
       .catch(() => {
@@ -69,7 +101,7 @@ export function useSettings(): SettingsView {
     return () => {
       active = false;
     };
-  }, []);
+  }, [revision, applying]);
 
   useEffect(() => {
     if (!applying) {
@@ -113,7 +145,8 @@ export function useSettings(): SettingsView {
 
   return {
     settings,
-    loadFailed,
+    // Si falla una lectura posterior, se quedan los ajustes que ya se ven.
+    loadFailed: loadFailed && settings === null,
     applying,
     waiting,
     error,
@@ -125,6 +158,9 @@ export function useSettings(): SettingsView {
     },
     changeMicrophone: (microphone) => {
       void apply("microphone", microphone, setMicrophone);
+    },
+    changeModel: (model) => {
+      void apply("model", model, setModel);
     },
     changeDictionary: (dictionary) =>
       apply("dictionary", dictionary, setDictionary),

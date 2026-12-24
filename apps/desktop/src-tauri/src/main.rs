@@ -24,7 +24,8 @@ use std::thread;
 
 use dicta_adapters::audio::CpalAudioSource;
 use dicta_adapters::clipboard::system_inserter;
-use dicta_adapters::models::{VAD_MODEL, models_dir, voice_model};
+use dicta_adapters::download;
+use dicta_adapters::models::{ModelFile, VAD_MODEL, missing_files, models_dir, voice_model};
 use dicta_adapters::storage::{JsonHistoryRepository, JsonSettingsRepository};
 use dicta_adapters::whisper::{
     SharedTranscriber, WhisperConfig, WhisperTranscriber, default_threads,
@@ -69,6 +70,7 @@ fn main() {
             settings::set_hotkey,
             settings::set_mode,
             settings::set_microphone,
+            settings::set_model,
             settings::set_dictionary,
             settings::list_microphones
         ])
@@ -217,6 +219,8 @@ fn start_dictation(
 ///
 /// El modelo se conserva aunque después falle el arranque: al elegir otro atajo no se
 /// vuelve a cargar.
+///
+/// Un archivo incompleto o dañado cuenta como faltante, y el dañado se borra (RF-08).
 fn load_model(
     models: &Path,
     choice: ModelChoice,
@@ -227,25 +231,118 @@ fn load_model(
     }
     *loaded = None;
 
-    let model = models.join(voice_model(choice).name);
-    let vad_model = models.join(VAD_MODEL.name);
-    for path in [&model, &vad_model] {
-        if !path.is_file() {
-            return Err(StartError::MissingModel(path.clone()));
-        }
+    if let Some(file) = missing_files(models, choice).first() {
+        return Err(StartError::MissingModel(models.join(file.name)));
+    }
+    // whisper.cpp no abre el VAD hasta el primer dictado, así que uno dañado no se
+    // notaría al cargar. Mide menos de 1 MB: comprobarlo siempre no se nota.
+    if discard_if_damaged(models, &VAD_MODEL).map_err(failed)? {
+        return Err(StartError::MissingModel(models.join(VAD_MODEL.name)));
     }
 
-    let transcriber = SharedTranscriber::from(
+    let voice = voice_model(choice);
+    let transcriber = SharedTranscriber::from(load_or_discard(models, voice, || {
         WhisperTranscriber::new(WhisperConfig {
-            model,
-            vad_model,
+            model: models.join(voice.name),
+            vad_model: models.join(VAD_MODEL.name),
             threads: default_threads(),
         })
-        .map_err(failed)?,
-    );
+    })?);
     *loaded = Some(LoadedModel {
         choice,
         transcriber: transcriber.clone(),
     });
     Ok(transcriber)
+}
+
+/// Carga el modelo de voz con `load`. Solo si falla calcula su SHA-256, que con el
+/// modelo preciso retrasaría cada arranque: si no coincide, borra el archivo y cuenta
+/// como faltante.
+fn load_or_discard<T>(
+    models: &Path,
+    file: &ModelFile,
+    load: impl FnOnce() -> Result<T, CoreError>,
+) -> Result<T, StartError> {
+    load().map_err(|error| match discard_if_damaged(models, file) {
+        Ok(true) => StartError::MissingModel(models.join(file.name)),
+        Ok(false) => failed(error),
+        Err(e) => failed(format!("{error}. No se pudo comprobar el archivo: {e}")),
+    })
+}
+
+/// Borra el archivo si su SHA-256 no es el esperado, e indica si lo borró.
+fn discard_if_damaged(models: &Path, file: &ModelFile) -> io::Result<bool> {
+    if download::verify(models, file)? {
+        return Ok(false);
+    }
+    let path = models.join(file.name);
+    fs::remove_file(&path)?;
+    eprintln!("dicta-me: se borró {}, que estaba dañado", path.display());
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::File;
+
+    use super::*;
+
+    /// Crea un archivo del tamaño correcto y lleno de ceros.
+    fn create_damaged(models: &Path, file: &ModelFile) {
+        File::create(models.join(file.name))
+            .and_then(|created| created.set_len(file.size))
+            .expect("archivo de prueba");
+    }
+
+    #[test]
+    fn rf08_damaged_vad_is_deleted_and_counts_as_missing() {
+        let dir = tempfile::tempdir().expect("carpeta temporal");
+        let models = dir.path();
+        let voice = voice_model(ModelChoice::Fast);
+        create_damaged(models, &VAD_MODEL);
+        create_damaged(models, voice);
+
+        let Err(error) = load_model(models, ModelChoice::Fast, &mut None) else {
+            panic!("debía faltar el VAD");
+        };
+
+        assert!(
+            matches!(&error, StartError::MissingModel(path) if *path == models.join(VAD_MODEL.name)),
+            "{error}"
+        );
+        assert_eq!(StartFailure::from(&error), StartFailure::ModelMissing);
+        assert_eq!(missing_files(models, ModelChoice::Fast), [&VAD_MODEL]);
+    }
+
+    #[test]
+    fn rf08_damaged_voice_model_is_deleted_only_after_a_failed_load() {
+        const FILE: ModelFile = ModelFile {
+            name: "modelo.bin",
+            url: "",
+            size: 6,
+            // SHA-256 de "modelo".
+            sha256: "8cce676e2f83bf17677057a2ed35e199bb465755e22987c1cff8c9e8bcd1e480",
+        };
+        let dir = tempfile::tempdir().expect("carpeta temporal");
+        let path = dir.path().join(FILE.name);
+        let fails = || Err::<(), _>(CoreError::Transcription("no cargó".into()));
+
+        // Si carga, no se calcula el SHA-256 y el archivo se queda.
+        fs::write(&path, "dañado").expect("modelo dañado");
+        assert!(load_or_discard(dir.path(), &FILE, || Ok(())).is_ok());
+        assert!(path.exists());
+
+        let error = load_or_discard(dir.path(), &FILE, fails).expect_err("no carga");
+        assert!(
+            matches!(&error, StartError::MissingModel(missing) if *missing == path),
+            "{error}"
+        );
+        assert!(!path.exists());
+
+        // El archivo está bien: el fallo es otro y no se borra nada.
+        fs::write(&path, "modelo").expect("modelo correcto");
+        let error = load_or_discard(dir.path(), &FILE, fails).expect_err("no carga");
+        assert_eq!(StartFailure::from(&error), StartFailure::Other);
+        assert!(path.exists());
+    }
 }
