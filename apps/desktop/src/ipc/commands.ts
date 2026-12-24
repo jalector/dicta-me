@@ -1,5 +1,5 @@
 // Comandos de Tauri de los ajustes y del primer arranque, y tipos de sus respuestas. Repiten a
-// mano el contrato de `downloads.rs`, `history.rs`, `notices.rs` y `settings.rs`, en
+// mano el contrato de `downloads.rs`, `history.rs`, `mic_test.rs`, `notices.rs` y `settings.rs`, en
 // `apps/desktop/src-tauri/src` (ADR 0022 a ADR 0025).
 import { invoke } from "@tauri-apps/api/core";
 import type {
@@ -108,6 +108,19 @@ export function startDownload(model: ModelName): Promise<void> {
 /** Cancela la descarga y conserva lo descargado. */
 export function cancelDownload(): Promise<void> {
   return invoke("cancel_download");
+}
+
+/**
+ * Abre el micrófono de la prueba, y su nivel llega con `microphone:level` (RF-08).
+ * Sustituye a la prueba anterior. `null` es el predeterminado del sistema.
+ */
+export function startMicTest(microphone: string | null): Promise<void> {
+  return invoke("start_mic_test", { microphone });
+}
+
+/** Cierra el micrófono de la prueba. */
+export function stopMicTest(): Promise<void> {
+  return invoke("stop_mic_test");
 }
 
 /** Por qué no hay dictado, o `null` si funciona o todavía arranca. */

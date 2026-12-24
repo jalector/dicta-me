@@ -234,6 +234,7 @@ describe("WelcomeWindow", () => {
     expect(
       screen.queryByRole("heading", { name: TITLE }),
     ).not.toBeInTheDocument();
+    await click("Continuar");
     await click("Terminar");
     expect(calls).toEqual([
       ["start_download", { model: "fast" }],

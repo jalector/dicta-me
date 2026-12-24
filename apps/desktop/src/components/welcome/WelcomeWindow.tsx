@@ -4,10 +4,11 @@ import { useModels, type ModelsView } from "../../viewmodels/useModels";
 import { useSettings } from "../../viewmodels/useSettings";
 import { DownloadBar } from "../DownloadBar";
 import "../settings/Settings.css";
+import { MicrophoneStep } from "./MicrophoneStep";
 import { ModelStep } from "./ModelStep";
 import "./Welcome.css";
 
-type Step = "model" | "microphone";
+type Step = "model" | "microphone" | "dictation";
 
 /** Ventana de primer arranque (RF-08). Ver ADR 0025. */
 export function WelcomeWindow() {
@@ -55,7 +56,16 @@ export function WelcomeWindow() {
               }}
             />
           )}
-        {step === "microphone" && (
+        {step === "microphone" && view.settings !== null && (
+          <MicrophoneStep
+            view={view}
+            microphone={view.settings.microphone}
+            onNext={() => {
+              setStep("dictation");
+            }}
+          />
+        )}
+        {step === "dictation" && (
           <div className="welcome-actions">
             <button
               type="button"

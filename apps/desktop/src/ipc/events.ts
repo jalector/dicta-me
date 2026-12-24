@@ -1,7 +1,7 @@
 // Eventos que emite `src-tauri` y tipos de sus payloads. Repiten a mano el
 // contrato de `apps/desktop/src-tauri/src/events.rs`, `notices.rs` y
 // `settings_window.rs` (ADR 0017, ADR 0018, ADR 0019 y ADR 0023), y el de
-// `settings.rs` (ADR 0022) y el de `downloads.rs` (ADR 0024).
+// `settings.rs` (ADR 0022), `downloads.rs` (ADR 0024) y `mic_test.rs` (ADR 0025).
 
 /** La sesión cambió de estado. Payload: {@link StatePayload}. */
 export const STATE_CHANGED = "session:state-changed";
@@ -9,6 +9,8 @@ export const STATE_CHANGED = "session:state-changed";
 export const HISTORY_ADDED = "session:history-added";
 /** Nivel del micrófono, 20 veces por segundo mientras graba. Payload: {@link AudioLevelPayload}. */
 export const AUDIO_LEVEL = "audio:level";
+/** Nivel del micrófono, 20 veces por segundo durante la prueba. Payload: {@link AudioLevelPayload}. */
+export const MICROPHONE_LEVEL = "microphone:level";
 /** Aviso de la app: arranque fallido, segunda copia o fin de una descarga. Payload: {@link NoticePayload}. */
 export const APP_NOTICE = "app:notice";
 /** La ventana de ajustes ya estaba abierta y debe cambiar de pestaña. Payload: {@link OpenTabPayload}. */

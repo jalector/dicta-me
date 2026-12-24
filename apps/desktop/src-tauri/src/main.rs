@@ -8,6 +8,7 @@ mod downloads;
 mod events;
 mod history;
 mod hotkey;
+mod mic_test;
 mod notices;
 mod pill;
 mod restart;
@@ -37,14 +38,16 @@ use dicta_core::error::CoreError;
 use dicta_core::model::ModelChoice;
 use dicta_core::ports::SettingsRepository;
 use dicta_core::session::{DictationSession, SessionConfig, SessionPorts};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WindowEvent};
 
 use crate::downloads::Downloads;
-use crate::events::{TauriSessionObserver, level_emitter};
+use crate::events::{AUDIO_LEVEL, TauriSessionObserver, level_emitter};
 use crate::hotkey::TauriHotkeyListener;
+use crate::mic_test::MicTest;
 use crate::notices::Notice;
 use crate::settings_window::SettingsTab;
 use crate::state::{AppState, AppStatus, LoadedModel, Runtime, StartFailure};
+use crate::welcome_window::WELCOME_LABEL;
 
 fn main() {
     tauri::Builder::default()
@@ -62,6 +65,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
         .manage(Downloads::new())
+        .manage(MicTest::default())
         .setup(|app| {
             // Tauri ya creó la ventana de la píldora, oculta, desde `tauri.conf.json`.
             pill::ignore_clicks(app.handle())?;
@@ -69,6 +73,11 @@ fn main() {
             tray::create(app.handle())?;
             spawn_startup(app.handle().clone())?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == WELCOME_LABEL && matches!(event, WindowEvent::Destroyed) {
+                mic_test::release(window.app_handle());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             pill::set_pill_visible,
@@ -85,6 +94,8 @@ fn main() {
             settings::set_model,
             settings::set_dictionary,
             settings::list_microphones,
+            mic_test::start_mic_test,
+            mic_test::stop_mic_test,
             welcome_window::close_welcome
         ])
         .run(tauri::generate_context!())
@@ -221,7 +232,8 @@ fn start_dictation(
         SessionPorts {
             // El nivel de audio alimenta la onda de la píldora (ADR 0018).
             audio: Box::new(
-                CpalAudioSource::new(settings.microphone).with_level(level_emitter(app.clone())),
+                CpalAudioSource::new(settings.microphone)
+                    .with_level(level_emitter(app.clone(), AUDIO_LEVEL)),
             ),
             transcriber: Box::new(transcriber),
             inserter: Box::new(system_inserter()),

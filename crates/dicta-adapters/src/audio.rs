@@ -34,18 +34,67 @@ struct Captured {
     error: Option<String>,
 }
 
-/// Grabación en curso: el hilo dueño del stream y el canal para pararlo.
-struct Recording {
+/// Micrófono abierto: el hilo dueño del stream y el canal para pararlo.
+///
+/// `cpal::Stream` no es `Send`, así que vive en un hilo propio que lo abre en `open` y
+/// lo cierra en `close` (ADR 0010).
+struct OpenMicrophone {
     stop: Sender<()>,
     thread: JoinHandle<()>,
-    captured: Arc<Mutex<Captured>>,
     sample_rate: u32,
 }
 
+impl OpenMicrophone {
+    /// Vuelve cuando el stream ya está abierto. Sin `sink`, el audio se descarta.
+    fn open(
+        microphone: Option<String>,
+        sink: Option<Arc<Mutex<Captured>>>,
+        on_level: Option<LevelCallback>,
+    ) -> Result<Self, CoreError> {
+        let (stop, stop_rx) = mpsc::channel::<()>();
+        let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, String>>();
+
+        let thread = std::thread::Builder::new()
+            .name("dicta-microfono".into())
+            .spawn(move || run_stream(microphone, sink, on_level, ready_tx, stop_rx))
+            .map_err(|e| {
+                CoreError::Audio(format!("no se pudo crear el hilo del micrófono: {e}"))
+            })?;
+
+        // Espera a que el stream abra. Si falla, el hilo ya terminó.
+        let opened = ready_rx
+            .recv()
+            .unwrap_or_else(|_| Err("el hilo del micrófono terminó sin abrirlo".into()));
+        match opened {
+            Ok(sample_rate) => Ok(Self {
+                stop,
+                thread,
+                sample_rate,
+            }),
+            Err(message) => {
+                let _ = thread.join();
+                Err(CoreError::Audio(message))
+            }
+        }
+    }
+
+    /// Vuelve cuando el stream ya está cerrado.
+    fn close(self) -> Result<(), CoreError> {
+        // Cerrar el canal o enviar la señal hace que el hilo suelte el stream.
+        let _ = self.stop.send(());
+        self.thread
+            .join()
+            .map_err(|_| CoreError::Audio("el hilo del micrófono falló".into()))
+    }
+}
+
+/// Grabación en curso.
+struct Recording {
+    microphone: OpenMicrophone,
+    captured: Arc<Mutex<Captured>>,
+}
+
 /// Adaptador de `AudioSource` con cpal.
-///
-/// `cpal::Stream` no es `Send`, así que vive en un hilo propio que lo abre en
-/// `start` y lo cierra en `stop` (ADR 0010).
 pub struct CpalAudioSource {
     microphone: Option<String>,
     on_level: Option<LevelCallback>,
@@ -78,38 +127,16 @@ impl AudioSource for CpalAudioSource {
         }
 
         let captured = Arc::new(Mutex::new(Captured::default()));
-        let (stop_tx, stop_rx) = mpsc::channel::<()>();
-        let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, String>>();
-        let microphone = self.microphone.clone();
-        let on_level = self.on_level.clone();
-        let sink = Arc::clone(&captured);
-
-        let thread = std::thread::Builder::new()
-            .name("dicta-microfono".into())
-            .spawn(move || record(microphone, sink, on_level, ready_tx, stop_rx))
-            .map_err(|e| {
-                CoreError::Audio(format!("no se pudo crear el hilo del micrófono: {e}"))
-            })?;
-
-        // Espera a que el stream abra. Si falla, el hilo ya terminó.
-        let opened = ready_rx
-            .recv()
-            .unwrap_or_else(|_| Err("el hilo del micrófono terminó sin abrirlo".into()));
-        match opened {
-            Ok(sample_rate) => {
-                self.recording = Some(Recording {
-                    stop: stop_tx,
-                    thread,
-                    captured,
-                    sample_rate,
-                });
-                Ok(())
-            }
-            Err(message) => {
-                let _ = thread.join();
-                Err(CoreError::Audio(message))
-            }
-        }
+        let microphone = OpenMicrophone::open(
+            self.microphone.clone(),
+            Some(Arc::clone(&captured)),
+            self.on_level.clone(),
+        )?;
+        self.recording = Some(Recording {
+            microphone,
+            captured,
+        });
+        Ok(())
     }
 
     fn stop(&mut self) -> Result<AudioBuffer, CoreError> {
@@ -118,12 +145,8 @@ impl AudioSource for CpalAudioSource {
             .take()
             .ok_or_else(|| CoreError::Audio("el micrófono no está grabando".into()))?;
 
-        // Cerrar el canal o enviar la señal hace que el hilo suelte el stream.
-        let _ = recording.stop.send(());
-        recording
-            .thread
-            .join()
-            .map_err(|_| CoreError::Audio("el hilo del micrófono falló".into()))?;
+        let sample_rate = recording.microphone.sample_rate;
+        recording.microphone.close()?;
 
         let captured = std::mem::take(
             &mut *recording
@@ -134,16 +157,45 @@ impl AudioSource for CpalAudioSource {
         if let Some(message) = captured.error {
             return Err(CoreError::Audio(message));
         }
-        let samples = resample_to_16k(&captured.samples, recording.sample_rate)?;
+        let samples = resample_to_16k(&captured.samples, sample_rate)?;
         Ok(AudioBuffer { samples })
+    }
+}
+
+/// Mide el nivel del micrófono sin grabar, para la prueba del primer arranque (RF-08).
+/// El audio se descarta: no se guarda ni en memoria (RNF-03).
+///
+/// Soltarlo cierra el micrófono.
+pub struct LevelMonitor {
+    /// Solo es `None` mientras se suelta.
+    microphone: Option<OpenMicrophone>,
+}
+
+impl LevelMonitor {
+    /// Abre el micrófono y avisa su nivel a `on_level` igual que
+    /// [`CpalAudioSource::with_level`]. Elige el micrófono igual que
+    /// [`CpalAudioSource::new`].
+    pub fn start(microphone: Option<String>, on_level: LevelCallback) -> Result<Self, CoreError> {
+        OpenMicrophone::open(microphone, None, Some(on_level)).map(|microphone| Self {
+            microphone: Some(microphone),
+        })
+    }
+}
+
+impl Drop for LevelMonitor {
+    fn drop(&mut self) {
+        if let Some(microphone) = self.microphone.take() {
+            // Si el hilo falló, el stream ya se soltó.
+            let _ = microphone.close();
+        }
     }
 }
 
 /// Cuerpo del hilo del micrófono: abre el stream, avisa por `ready` y lo mantiene
 /// abierto hasta recibir la señal de `stop`.
-fn record(
+fn run_stream(
     microphone: Option<String>,
-    sink: Arc<Mutex<Captured>>,
+    sink: Option<Arc<Mutex<Captured>>>,
     on_level: Option<LevelCallback>,
     ready: Sender<Result<u32, String>>,
     stop: Receiver<()>,
@@ -165,7 +217,7 @@ fn record(
 
 fn open_stream(
     microphone: Option<&str>,
-    sink: Arc<Mutex<Captured>>,
+    sink: Option<Arc<Mutex<Captured>>>,
     on_level: Option<LevelCallback>,
 ) -> Result<(cpal::Stream, u32), String> {
     let host = cpal::default_host();
@@ -227,7 +279,7 @@ fn find_device(host: &cpal::Host, microphone: Option<&str>) -> Option<cpal::Devi
 fn build<T>(
     device: &cpal::Device,
     config: StreamConfig,
-    sink: Arc<Mutex<Captured>>,
+    sink: Option<Arc<Mutex<Captured>>>,
     on_level: Option<LevelCallback>,
 ) -> Result<cpal::Stream, String>
 where
@@ -235,15 +287,18 @@ where
     f32: FromSample<T>,
 {
     let channels = config.channels;
+    let errors = sink.clone();
+    let level_on_error = on_level.clone();
     let mut level = on_level.map(|on_level| (LevelMeter::new(config.sample_rate), on_level));
-    let errors = Arc::clone(&sink);
     device
         .build_input_stream::<T, _, _>(
             config,
             move |data: &[T], _| {
                 let floats: Vec<f32> = data.iter().map(|s| f32::from_sample(*s)).collect();
                 let mono = to_mono(&floats, channels);
-                if let Ok(mut captured) = sink.lock() {
+                if let Some(sink) = &sink
+                    && let Ok(mut captured) = sink.lock()
+                {
                     captured.samples.extend_from_slice(&mono);
                 }
                 // Fuera del candado, para que el callback del nivel no retrase a `stop`.
@@ -252,10 +307,16 @@ where
                 }
             },
             move |error| {
-                if let Ok(mut captured) = errors.lock() {
-                    captured
-                        .error
-                        .get_or_insert_with(|| format!("el micrófono falló: {error}"));
+                if let Some(errors) = &errors {
+                    if let Ok(mut captured) = errors.lock() {
+                        captured
+                            .error
+                            .get_or_insert_with(|| format!("el micrófono falló: {error}"));
+                    }
+                } else if let Some(on_level) = &level_on_error {
+                    // Sin grabación no hay a quién avisar. Si el micrófono se desconecta
+                    // ya no llegan niveles: que el medidor no se quede en el último.
+                    on_level(0.0);
                 }
             },
             None,
