@@ -1,8 +1,13 @@
 // Comandos de Tauri de la ventana de ajustes y tipos de sus respuestas. Repiten a
-// mano el contrato de `history.rs`, `notices.rs` y `settings.rs`, en `apps/desktop/src-tauri/src`
-// (ADR 0022 y ADR 0023).
+// mano el contrato de `downloads.rs`, `history.rs`, `notices.rs` y `settings.rs`, en
+// `apps/desktop/src-tauri/src` (ADR 0022, ADR 0023 y ADR 0024).
 import { invoke } from "@tauri-apps/api/core";
-import type { HistoryPayload, ModelName, NoticeName } from "./events";
+import type {
+  DownloadPayload,
+  HistoryPayload,
+  ModelName,
+  NoticeName,
+} from "./events";
 
 export type DictationMode = "hold" | "toggle";
 
@@ -24,6 +29,21 @@ export interface SettingsPayload {
 /** Con qué rechazan los comandos `set_*`. */
 export type SettingsError =
   "hotkeyInvalid" | "hotkeyTaken" | "modelMissing" | "storage" | "startFailed";
+
+export interface ModelInfo {
+  name: ModelName;
+  /** Bytes del modelo de voz. */
+  size: number;
+  /** El modelo y el VAD están completos. */
+  installed: boolean;
+  /** Bytes de una descarga a medias del modelo de voz. */
+  partial: number;
+}
+
+export interface ModelsPayload {
+  models: ModelInfo[];
+  download: DownloadPayload;
+}
 
 /** Ajustes guardados (RF-07). */
 export function getSettings(): Promise<SettingsPayload> {
@@ -70,6 +90,24 @@ export function setDictionary(
 /** Nombres de los micrófonos conectados, sin repetir. */
 export function listMicrophones(): Promise<string[]> {
   return invoke<string[]>("list_microphones");
+}
+
+/** Los dos modelos y la descarga en curso (RF-07, RF-08). */
+export function getModels(): Promise<ModelsPayload> {
+  return invoke<ModelsPayload>("get_models");
+}
+
+/**
+ * Descarga lo que falte para `model` y cambia a él al terminar (RF-08). El avance llega
+ * con `model:download`. No hace nada si ya hay una descarga en curso.
+ */
+export function startDownload(model: ModelName): Promise<void> {
+  return invoke("start_download", { model });
+}
+
+/** Cancela la descarga y conserva lo descargado. */
+export function cancelDownload(): Promise<void> {
+  return invoke("cancel_download");
 }
 
 /** Por qué no hay dictado, o `null` si funciona o todavía arranca. */

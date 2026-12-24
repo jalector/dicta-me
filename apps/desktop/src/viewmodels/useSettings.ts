@@ -58,7 +58,6 @@ export function useSettings(): SettingsView {
   const [revision, setRevision] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<SettingsView["error"]>(null);
 
   useEffect(() => {
@@ -103,19 +102,7 @@ export function useSettings(): SettingsView {
     };
   }, [revision, applying]);
 
-  useEffect(() => {
-    if (!applying) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setWaiting(true);
-    }, WAITING_MS);
-    return () => {
-      clearTimeout(timer);
-      setWaiting(false);
-    };
-  }, [applying]);
-
+  const waiting = useWaiting(applying);
   useKeepFocus(applying);
 
   // Devuelve si el cambio quedó guardado.
@@ -171,6 +158,26 @@ function errorMessage(reason: unknown): string {
   return typeof reason === "string" && reason in ERROR_MESSAGES
     ? ERROR_MESSAGES[reason as SettingsError]
     : ERROR_MESSAGES.storage;
+}
+
+/** Indica si `applying` lleva más de `WAITING_MS`: el cambio espera a un dictado. */
+export function useWaiting(applying: boolean): boolean {
+  const [waiting, setWaiting] = useState(false);
+
+  useEffect(() => {
+    if (!applying) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setWaiting(true);
+    }, WAITING_MS);
+    return () => {
+      clearTimeout(timer);
+      setWaiting(false);
+    };
+  }, [applying]);
+
+  return waiting;
 }
 
 /**

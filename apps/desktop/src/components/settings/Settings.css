@@ -226,6 +226,48 @@
   margin: 0;
 }
 
+.model {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Los demás botones van en un `fieldset`, que ya se atenúa completo. */
+.model .settings-button:disabled,
+.download .settings-button:disabled {
+  opacity: 60%;
+}
+
+.model-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.model-name {
+  margin: 0;
+  font-size: inherit;
+}
+
+.model-size {
+  margin: 0;
+}
+
+.download {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.download-progress {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--settings-accent);
+}
+
 .dictionary-form {
   display: flex;
   flex-direction: column;

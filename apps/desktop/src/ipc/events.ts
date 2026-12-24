@@ -1,7 +1,7 @@
 // Eventos que emite `src-tauri` y tipos de sus payloads. Repiten a mano el
 // contrato de `apps/desktop/src-tauri/src/events.rs`, `notices.rs` y
 // `settings_window.rs` (ADR 0017, ADR 0018, ADR 0019 y ADR 0023), y el de
-// `settings.rs` (ADR 0022).
+// `settings.rs` (ADR 0022) y el de `downloads.rs` (ADR 0024).
 
 /** La sesión cambió de estado. Payload: {@link StatePayload}. */
 export const STATE_CHANGED = "session:state-changed";
@@ -16,6 +16,8 @@ export const OPEN_TAB = "settings:open-tab";
 
 /** Se guardó y se aplicó un ajuste, desde cualquier ventana. No lleva datos. */
 export const SETTINGS_CHANGED = "settings:changed";
+/** Avance o cambio de estado de la descarga de un modelo. Payload: {@link DownloadPayload}. */
+export const MODEL_DOWNLOAD = "model:download";
 
 export type SessionStateName =
   "idle" | "recording" | "transcribing" | "inserting" | "paused" | "error";
@@ -54,6 +56,21 @@ export interface NoticePayload {
 
 /** Modelo de voz: rápido o preciso. */
 export type ModelName = "fast" | "accurate";
+
+export type DownloadErrorName = "network" | "storage" | "checksum";
+
+/** En qué punto está la descarga. Los bytes suman todos los archivos que faltaban. */
+export type DownloadPayload =
+  | { state: "idle" }
+  | {
+      state: "downloading";
+      model: ModelName;
+      downloaded: number;
+      total: number;
+    }
+  /** Los archivos ya están. La sesión se reinicia con el modelo nuevo. */
+  | { state: "applying"; model: ModelName }
+  | { state: "failed"; model: ModelName; error: DownloadErrorName };
 
 /** Pestaña que la bandeja puede pedir. */
 export type OpenTabName = "general" | "history";
