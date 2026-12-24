@@ -1,7 +1,7 @@
 import type { ModelInfo } from "../../ipc/commands";
 import {
-  megabytes,
   MODEL_TEXTS,
+  modelStatus,
   useModels,
   type ModelsView,
 } from "../../viewmodels/useModels";
@@ -56,14 +56,10 @@ interface ModelItemProps {
 }
 
 function ModelItem({ model, current, view, models }: ModelItemProps) {
-  const { name, size, installed, partial } = model;
+  const { name, installed, partial } = model;
   const { label, description } = MODEL_TEXTS[name];
   const id = `model-${name}`;
 
-  const states = [`${String(megabytes(size))} MB`];
-  if (installed) {
-    states.push(current ? "En uso" : "Descargado");
-  }
   const download = partial > 0 ? "Continuar descarga" : "Descargar y usar";
 
   return (
@@ -73,7 +69,7 @@ function ModelItem({ model, current, view, models }: ModelItemProps) {
           {label}
         </h2>
         <p className="settings-hint">{description}</p>
-        <p className="model-size">{states.join(" · ")}</p>
+        <p className="model-size">{modelStatus(model, current)}</p>
       </div>
       {!(installed && current) && (
         <button
@@ -83,7 +79,7 @@ function ModelItem({ model, current, view, models }: ModelItemProps) {
           disabled={models.busy || view.applying}
           onClick={() => {
             if (installed) {
-              view.changeModel(name);
+              void view.changeModel(name);
             } else {
               models.start(name);
             }

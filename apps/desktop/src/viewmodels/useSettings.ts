@@ -42,7 +42,8 @@ export interface SettingsView {
   changeMode: (mode: DictationMode) => void;
   /** `null`: predeterminado del sistema. */
   changeMicrophone: (microphone: string | null) => void;
-  changeModel: (model: ModelName) => void;
+  /** Indica si el cambio quedó guardado. */
+  changeModel: (model: ModelName) => Promise<boolean>;
   /** Indica si el cambio quedó guardado. */
   changeDictionary: (dictionary: Replacement[]) => Promise<boolean>;
 }
@@ -146,9 +147,7 @@ export function useSettings(): SettingsView {
     changeMicrophone: (microphone) => {
       void apply("microphone", microphone, setMicrophone);
     },
-    changeModel: (model) => {
-      void apply("model", model, setModel);
-    },
+    changeModel: (model) => apply("model", model, setModel),
     changeDictionary: (dictionary) =>
       apply("dictionary", dictionary, setDictionary),
   };

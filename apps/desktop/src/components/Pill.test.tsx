@@ -64,7 +64,6 @@ async function notice(name: NoticeName) {
 }
 
 const NOTICE_TEXTS: [NoticeName, string][] = [
-  ["modelMissing", "Sin dictado: falta el modelo de voz"],
   ["hotkeyUnavailable", "Sin dictado: el atajo no está disponible"],
   ["startFailed", "Sin dictado: no se pudo iniciar"],
   ["downloadFailed", "No se pudo descargar el modelo. Reintenta en Ajustes"],
@@ -230,14 +229,14 @@ describe("Pill", () => {
   });
 
   it("rf05_shows_startup_notice_on_load", async () => {
-    startupNotice = "modelMissing";
+    startupNotice = "startFailed";
 
     const { container } = render(<Pill />);
     // Deja responder a `startup_notice`.
     await act(async () => {});
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Sin dictado: falta el modelo de voz",
+      "Sin dictado: no se pudo iniciar",
     );
     expect(container.querySelector(".pill")).toHaveClass("pill-error");
     expect(visibility).toEqual([true]);

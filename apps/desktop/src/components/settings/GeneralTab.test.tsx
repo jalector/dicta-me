@@ -230,7 +230,7 @@ describe("GeneralTab", () => {
   });
 
   it("rf07_general_tab_only_explains_the_hotkey", async () => {
-    notice = "modelMissing";
+    notice = "startFailed";
     await renderGeneral();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 

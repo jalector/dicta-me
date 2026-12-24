@@ -365,7 +365,7 @@ fn outcome(
         (Err(_), _) | (Ok(()), AppStatus::Quitting) => (DownloadState::Idle, None),
         // Sigue sin dictado por el mismo motivo que antes, y el arranque no lo repite.
         (Ok(()), AppStatus::Unavailable(failure)) => {
-            (DownloadState::Idle, Some(Notice::from(failure)))
+            (DownloadState::Idle, Notice::for_failure(failure))
         }
         (Ok(()), _) => (DownloadState::Idle, Some(Notice::ModelReady)),
     }

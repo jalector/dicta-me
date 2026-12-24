@@ -47,10 +47,6 @@ const ERROR_MESSAGES: Record<SessionErrorName, string> = {
 };
 
 const NOTICE_VIEWS: Record<NoticeName, PillView> = {
-  modelMissing: {
-    kind: "error",
-    message: "Sin dictado: falta el modelo de voz",
-  },
   hotkeyUnavailable: {
     kind: "error",
     message: "Sin dictado: el atajo no está disponible",

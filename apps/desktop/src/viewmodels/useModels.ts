@@ -33,6 +33,18 @@ export function megabytes(bytes: number): number {
   return Math.round(bytes / 1_000_000);
 }
 
+/** Tamaño del modelo y, si está en disco, su estado: `60 MB · En uso`. */
+export function modelStatus(
+  { size, installed }: ModelInfo,
+  current: boolean,
+): string {
+  const text = `${String(megabytes(size))} MB`;
+  if (!installed) {
+    return text;
+  }
+  return `${text} · ${current ? "En uso" : "Descargado"}`;
+}
+
 export interface ModelsView {
   /** `null` mientras se leen por primera vez. */
   models: ModelInfo[] | null;

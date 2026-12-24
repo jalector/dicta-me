@@ -1,6 +1,6 @@
-// Comandos de Tauri de la ventana de ajustes y tipos de sus respuestas. Repiten a
+// Comandos de Tauri de los ajustes y del primer arranque, y tipos de sus respuestas. Repiten a
 // mano el contrato de `downloads.rs`, `history.rs`, `notices.rs` y `settings.rs`, en
-// `apps/desktop/src-tauri/src` (ADR 0022, ADR 0023 y ADR 0024).
+// `apps/desktop/src-tauri/src` (ADR 0022 a ADR 0025).
 import { invoke } from "@tauri-apps/api/core";
 import type {
   DownloadPayload,
@@ -113,6 +113,11 @@ export function cancelDownload(): Promise<void> {
 /** Por qué no hay dictado, o `null` si funciona o todavía arranca. */
 export function startupNotice(): Promise<NoticeName | null> {
   return invoke<NoticeName | null>("startup_notice");
+}
+
+/** Cierra la ventana de primer arranque. Una descarga en curso sigue (RF-08). */
+export function closeWelcome(): Promise<void> {
+  return invoke("close_welcome");
 }
 
 /** Los últimos 20 textos dictados, el más reciente primero (RF-09). */

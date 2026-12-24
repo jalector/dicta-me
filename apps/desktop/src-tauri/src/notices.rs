@@ -21,7 +21,6 @@ pub const APP_NOTICE: &str = "app:notice";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Notice {
-    ModelMissing,
     HotkeyUnavailable,
     StartFailed,
     /// Se abrió una segunda copia, que ya se cerró. No es un error.
@@ -31,17 +30,19 @@ pub enum Notice {
     DownloadFailed,
 }
 
-impl From<StartFailure> for Notice {
-    fn from(failure: StartFailure) -> Self {
+impl Notice {
+    /// Aviso de un arranque fallido. Sin modelo no hay aviso: se abre la ventana de
+    /// primer arranque (ADR 0025).
+    pub fn for_failure(failure: StartFailure) -> Option<Self> {
         match failure {
-            StartFailure::ModelMissing => Self::ModelMissing,
-            StartFailure::Hotkey => Self::HotkeyUnavailable,
-            StartFailure::Other => Self::StartFailed,
+            StartFailure::ModelMissing => None,
+            StartFailure::Hotkey => Some(Self::HotkeyUnavailable),
+            StartFailure::Other => Some(Self::StartFailed),
         }
     }
 }
 
-/// Payload de [`APP_NOTICE`], por ejemplo `{ "notice": "modelMissing" }`.
+/// Payload de [`APP_NOTICE`], por ejemplo `{ "notice": "startFailed" }`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct NoticePayload {
     pub notice: Notice,
@@ -65,14 +66,15 @@ fn only_pill<'a>(mut windows: impl Iterator<Item = &'a str>) -> bool {
     windows.all(|label| label == PILL_LABEL)
 }
 
-/// Aviso del arranque fallido, o `null` si el dictado arrancó o sigue arrancando.
+/// Aviso del arranque fallido, o `null` si el dictado arrancó, sigue arrancando o falta
+/// el modelo.
 ///
 /// La píldora y la pestaña General lo piden al cargar, porque el evento puede salir
 /// antes de que ellas escuchen.
 #[tauri::command]
 pub fn startup_notice(app: AppHandle) -> Option<Notice> {
     match app.state::<AppState>().status() {
-        AppStatus::Unavailable(failure) => Some(Notice::from(failure)),
+        AppStatus::Unavailable(failure) => Notice::for_failure(failure),
         _ => None,
     }
 }
@@ -80,28 +82,18 @@ pub fn startup_notice(app: AppHandle) -> Option<Notice> {
 #[cfg(test)]
 mod tests {
     use crate::settings_window::SETTINGS_LABEL;
+    use crate::welcome_window::WELCOME_LABEL;
 
     use super::*;
 
     #[test]
     fn rf05_maps_notices_to_payload() {
         let rows = [
-            (StartFailure::ModelMissing, r#"{"notice":"modelMissing"}"#),
-            (StartFailure::Hotkey, r#"{"notice":"hotkeyUnavailable"}"#),
-            (StartFailure::Other, r#"{"notice":"startFailed"}"#),
-        ];
-
-        for (failure, expected) in rows {
-            let payload = NoticePayload {
-                notice: Notice::from(failure),
-            };
-            assert_eq!(
-                serde_json::to_string(&payload).expect("payload serializable"),
-                expected,
-                "{failure:?}"
-            );
-        }
-        let rows = [
+            (
+                Notice::HotkeyUnavailable,
+                r#"{"notice":"hotkeyUnavailable"}"#,
+            ),
+            (Notice::StartFailed, r#"{"notice":"startFailed"}"#),
             (Notice::AlreadyRunning, r#"{"notice":"alreadyRunning"}"#),
             (Notice::ModelReady, r#"{"notice":"modelReady"}"#),
             (Notice::DownloadFailed, r#"{"notice":"downloadFailed"}"#),
@@ -114,15 +106,30 @@ mod tests {
         }
         // `startup_notice` devuelve solo el nombre.
         assert_eq!(
-            serde_json::to_string(&Notice::ModelMissing).expect("aviso serializable"),
-            r#""modelMissing""#
+            serde_json::to_string(&Notice::StartFailed).expect("aviso serializable"),
+            r#""startFailed""#
         );
+    }
+
+    #[test]
+    fn rf08_missing_model_has_no_notice() {
+        let rows = [
+            (StartFailure::ModelMissing, None),
+            (StartFailure::Hotkey, Some(Notice::HotkeyUnavailable)),
+            (StartFailure::Other, Some(Notice::StartFailed)),
+        ];
+
+        for (failure, expected) in rows {
+            assert_eq!(Notice::for_failure(failure), expected, "{failure:?}");
+        }
     }
 
     #[test]
     fn rf08_notifies_only_without_open_windows() {
         // La ventana de la píldora existe siempre, aunque esté oculta.
         assert!(only_pill([PILL_LABEL].into_iter()));
-        assert!(!only_pill([PILL_LABEL, SETTINGS_LABEL].into_iter()));
+        for window in [SETTINGS_LABEL, WELCOME_LABEL] {
+            assert!(!only_pill([PILL_LABEL, window].into_iter()), "{window}");
+        }
     }
 }

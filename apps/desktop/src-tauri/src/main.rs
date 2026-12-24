@@ -15,6 +15,8 @@ mod settings;
 mod settings_window;
 mod state;
 mod tray;
+mod welcome_window;
+mod window;
 
 use std::fmt;
 use std::fs;
@@ -51,7 +53,11 @@ fn main() {
         // callback corre en la primera copia, en el hilo principal.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             notices::emit_notice(app, Notice::AlreadyRunning);
-            settings_window::open(app, None);
+            if second_copy_opens_welcome(app.state::<AppState>().status()) {
+                welcome_window::open(app);
+            } else {
+                settings_window::open(app, None);
+            }
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
@@ -78,17 +84,25 @@ fn main() {
             settings::set_microphone,
             settings::set_model,
             settings::set_dictionary,
-            settings::list_microphones
+            settings::list_microphones,
+            welcome_window::close_welcome
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la app de Tauri");
 }
 
+/// Qué ventana abre una segunda copia: sin modelo, la de primer arranque. También
+/// mientras se descarga, porque la app sigue sin dictado.
+fn second_copy_opens_welcome(status: AppStatus) -> bool {
+    status == AppStatus::Unavailable(StartFailure::ModelMissing)
+}
+
 /// Arranca el dictado en el hilo `dicta-arranque`, para que la bandeja responda
 /// mientras carga el modelo (ADR 0020).
 ///
-/// Sin dictado, la app sigue abierta: la píldora avisa el motivo y la bandeja queda
-/// gris con él. Si el atajo está ocupado, abre los ajustes para elegir otro (ADR 0023).
+/// Sin dictado, la app sigue abierta y la bandeja queda gris con el motivo. Si falta el
+/// modelo se abre el primer arranque (ADR 0025); en otro caso avisa la píldora. Si el
+/// atajo está ocupado, además abre los ajustes para elegir otro (ADR 0023).
 fn spawn_startup(app: AppHandle) -> io::Result<()> {
     thread::Builder::new()
         .name("dicta-arranque".into())
@@ -111,7 +125,8 @@ fn spawn_startup(app: AppHandle) -> io::Result<()> {
 ///
 /// `previous` es el estado de la app antes de arrancar: si estaba en pausa, la sesión
 /// nueva queda en pausa. Si el arranque falla por un motivo distinto del que ya había,
-/// avisa en la píldora y lo devuelve.
+/// lo avisa y lo devuelve: la píldora muestra el motivo, o se abre el primer arranque
+/// si falta el modelo.
 ///
 /// Quien llama tiene el candado de `Runtime` y dejó la app en `Starting`.
 fn launch(app: &AppHandle, runtime: &mut Runtime, previous: AppStatus) -> Option<StartFailure> {
@@ -133,7 +148,10 @@ fn launch(app: &AppHandle, runtime: &mut Runtime, previous: AppStatus) -> Option
     let status = changed?;
     tray::refresh(app);
     let failure = restart::new_failure(previous, status)?;
-    notices::emit_notice(app, Notice::from(failure));
+    match Notice::for_failure(failure) {
+        Some(notice) => notices::emit_notice(app, notice),
+        None => welcome_window::open(app),
+    }
     Some(failure)
 }
 
@@ -151,11 +169,9 @@ enum StartError {
 impl fmt::Display for StartError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingModel(path) => write!(
-                f,
-                "falta el modelo de voz {}. Descárgalo como indica la sección «Modelos» del README.",
-                path.display()
-            ),
+            Self::MissingModel(path) => {
+                write!(f, "falta el modelo de voz {}", path.display())
+            }
             Self::Hotkey(detail) | Self::Failed(detail) => {
                 write!(f, "no se pudo iniciar el dictado. {detail}")
             }
@@ -298,6 +314,25 @@ mod tests {
         File::create(models.join(file.name))
             .and_then(|created| created.set_len(file.size))
             .expect("archivo de prueba");
+    }
+
+    #[test]
+    fn rf08_second_copy_opens_welcome_only_without_model() {
+        assert!(second_copy_opens_welcome(AppStatus::Unavailable(
+            StartFailure::ModelMissing
+        )));
+
+        for status in [
+            AppStatus::Starting,
+            AppStatus::Ready,
+            AppStatus::Busy,
+            AppStatus::Paused,
+            AppStatus::Unavailable(StartFailure::Hotkey),
+            AppStatus::Unavailable(StartFailure::Other),
+            AppStatus::Quitting,
+        ] {
+            assert!(!second_copy_opens_welcome(status), "{status:?}");
+        }
     }
 
     #[test]
