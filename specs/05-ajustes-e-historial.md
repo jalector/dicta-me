@@ -1,6 +1,6 @@
 # SPEC 05 — M4 · Ajustes e historial
 
-> **Estado:** Aprovado
+> **Estado:** Implementado
 > **Depende de:** SPEC 02, SPEC 03, SPEC 04
 > **Fecha:** 2026-12-23
 > **Requerimientos:** RF-07, RF-09, RF-10, RF-11, RNF-08
@@ -388,64 +388,64 @@ Las pruebas a mano usan `pnpm --dir apps/desktop tauri dev`. En la PC de desarro
 
 **Ventana:**
 
-- [ ] Ajustes abre la ventana en General, e Historial la abre en Historial.
-- [ ] Con la ventana abierta, elegir otra opción de la bandeja cambia de pestaña y no abre una segunda ventana.
-- [ ] Cerrar la ventana no cierra la app: el atajo sigue dictando.
-- [ ] La ventana sigue el tema claro u oscuro de Windows y no muestra un destello blanco al abrirse.
-- [ ] Todas las pestañas se pueden usar solo con el teclado.
-- [ ] La píldora se ve y se comporta igual que en SPEC 04.
+- [x] Ajustes abre la ventana en General, e Historial la abre en Historial.
+- [x] Con la ventana abierta, elegir otra opción de la bandeja cambia de pestaña y no abre una segunda ventana.
+- [x] Cerrar la ventana no cierra la app: el atajo sigue dictando.
+- [x] La ventana sigue el tema claro u oscuro de Windows y no muestra un destello blanco al abrirse.
+- [x] Todas las pestañas se pueden usar solo con el teclado.
+- [x] La píldora se ve y se comporta igual que en SPEC 04.
 
 **General (RF-07, RF-10):**
 
-- [ ] Cambiar el atajo funciona en el siguiente dictado, y el atajo anterior deja de grabar.
-- [ ] Elegir un atajo que usa otra app muestra «Otra app ya usa ese atajo. Elige otro», y el anterior sigue funcionando.
-- [ ] Pulsar solo una letra muestra «Usa Ctrl, Alt o Win con otra tecla, o una tecla F1 a F24».
-- [ ] Esc cancela la captura y conserva el atajo.
-- [ ] Al elegir un atajo nuevo no empieza ninguna grabación.
-- [ ] En modo alternar, una pulsación empieza a grabar y otra termina. Al volver a mantener, se graba solo mientras se presiona.
-- [ ] Los cambios siguen ahí después de cerrar y abrir la app.
+- [x] Cambiar el atajo funciona en el siguiente dictado, y el atajo anterior deja de grabar.
+- [x] Elegir un atajo que usa otra app muestra «Otra app ya usa ese atajo. Elige otro», y el anterior sigue funcionando.
+- [x] Pulsar solo una letra muestra «Usa Ctrl, Alt o Win con otra tecla, o una tecla F1 a F24».
+- [x] Esc cancela la captura y conserva el atajo.
+- [x] Al elegir un atajo nuevo no empieza ninguna grabación.
+- [x] En modo alternar, una pulsación empieza a grabar y otra termina. Al volver a mantener, se graba solo mientras se presiona.
+- [x] Los cambios siguen ahí después de cerrar y abrir la app.
 
 **Audio (RF-07):**
 
-- [ ] La lista muestra «Predeterminado del sistema» y los micrófonos conectados.
-- [ ] El dictado usa el micrófono elegido.
-- [ ] Un micrófono elegido y desconectado aparece como «(no conectado)», y el dictado usa el predeterminado.
+- [x] La lista muestra «Predeterminado del sistema» y los micrófonos conectados.
+- [x] El dictado usa el micrófono elegido.
+- [x] Un micrófono elegido y desconectado aparece como «(no conectado)», y el dictado usa el predeterminado.
 
 **Diccionario (RF-11):**
 
-- [ ] Agregar, editar y borrar un reemplazo cambia el siguiente dictado.
-- [ ] «punto y aparte» con el botón «Salto de línea» pega un salto sin puntuación suelta en Bloc de notas.
-- [ ] No se puede guardar una frase vacía, un reemplazo vacío ni una frase repetida, aunque cambien las mayúsculas.
+- [x] Agregar, editar y borrar un reemplazo cambia el siguiente dictado.
+- [x] «punto y aparte» con el botón «Salto de línea» pega un salto sin puntuación suelta en Bloc de notas.
+- [x] No se puede guardar una frase vacía, un reemplazo vacío ni una frase repetida, aunque cambien las mayúsculas.
 
 **Historial (RF-09):**
 
-- [ ] Muestra los últimos 20 textos completos con fecha y hora, el más reciente arriba.
-- [ ] Un dictado nuevo aparece sin volver a abrir la ventana.
-- [ ] Copiar deja el texto completo en el portapapeles y el botón dice «Copiado» durante 2 segundos.
+- [x] Muestra los últimos 20 textos completos con fecha y hora, el más reciente arriba.
+- [x] Un dictado nuevo aparece sin volver a abrir la ventana.
+- [x] Copiar deja el texto completo en el portapapeles y el botón dice «Copiado» durante 2 segundos.
 
 **Ajustes en marcha (RNF-08):**
 
-- [ ] Un cambio hecho mientras se transcribe se aplica al terminar: el texto se pega y se guarda en el historial.
-- [ ] Un cambio hecho mientras se graba en modo alternar no corta la grabación.
-- [ ] Un cambio en pausa conserva la pausa.
-- [ ] Cambiar un ajuste no vuelve a cargar el modelo: en reposo, se aplica en menos de 1 segundo.
-- [ ] Salir mientras un cambio espera pega el texto y cierra la app.
+- [x] Un cambio hecho mientras se transcribe se aplica al terminar: el texto se pega y se guarda en el historial.
+- [x] Un cambio hecho mientras se graba en modo alternar no corta la grabación.
+- [x] Un cambio en pausa conserva la pausa.
+- [x] Cambiar un ajuste no vuelve a cargar el modelo: en reposo, se aplica en menos de 1 segundo.
+- [x] Salir mientras un cambio espera pega el texto y cierra la app.
 
 **Arranque y segunda copia:**
 
-- [ ] Con el atajo ocupado, la píldora avisa y se abre General con «Otra app usa este atajo. Elige otro para poder dictar».
-- [ ] Al elegir un atajo libre, el icono recupera el color y el dictado funciona sin reiniciar la app.
-- [ ] Abrir dicta-me por segunda vez muestra «dicta-me ya está abierto» y abre la ventana.
+- [x] Con el atajo ocupado, la píldora avisa y se abre General con «Otra app usa este atajo. Elige otro para poder dictar».
+- [x] Al elegir un atajo libre, el icono recupera el color y el dictado funciona sin reiniciar la app.
+- [x] Abrir dicta-me por segunda vez muestra «dicta-me ya está abierto» y abre la ventana.
 
 **Código, pruebas y documentación:**
 
-- [ ] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
-- [ ] En `crates/dicta-core/src/` solo cambia `dictionary.rs`.
-- [ ] `package.json` y los `Cargo.toml` no suman dependencias.
-- [ ] El formato de `settings.json` y `history.json` no cambia.
-- [ ] Las secciones 5, 6.1 y 9 de `docs/especificacion.md` y `README.md` reflejan este spec.
-- [ ] `docs/adr/` contiene los ADR `0021` a `0023`, cada uno con las secciones Contexto, Decisión y Consecuencias.
-- [ ] `ci (windows-latest)`, `ci (macos-latest)` y `latency (windows-latest)` quedan en verde en el PR, que cita RF-07, RF-09, RF-10, RF-11 y RNF-08.
+- [x] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
+- [x] En `crates/dicta-core/src/` solo cambia `dictionary.rs`.
+- [x] `package.json` y los `Cargo.toml` no suman dependencias.
+- [x] El formato de `settings.json` y `history.json` no cambia.
+- [x] Las secciones 5, 6.1 y 9 de `docs/especificacion.md` y `README.md` reflejan este spec.
+- [x] `docs/adr/` contiene los ADR `0021` a `0023`, cada uno con las secciones Contexto, Decisión y Consecuencias.
+- [x] `ci (windows-latest)`, `ci (macos-latest)` y `latency (windows-latest)` quedan en verde en el PR, que cita RF-07, RF-09, RF-10, RF-11 y RNF-08.
 
 ## 6. Decisiones
 
