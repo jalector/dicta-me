@@ -11,6 +11,7 @@ La especificación pide descargar el modelo en el primer arranque y verificar su
 - Con qué librería se descarga, ni en qué parte de la arquitectura vive la red.
 - Qué pasa si la descarga se corta, si la persona la cancela o si el archivo llega dañado.
 - Cuánto se espera a una red que no responde.
+- Cuándo empieza a usarse el modelo descargado, y qué pasa si después se daña.
 
 El modelo rápido mide 60 MB y el preciso 190 MB. Con una conexión doméstica son varios minutos, así que un corte a la mitad es un caso normal.
 
@@ -51,6 +52,27 @@ El modelo rápido mide 60 MB y el preciso 190 MB. Con una conexión doméstica s
 - No hay límite para la descarga completa.
 - La cancelación se revisa después de cada lectura. Con la red colgada tarda como máximo 20 s, y entonces el resultado es `Cancelled`, no un error de red.
 
+**En la app** (`apps/desktop/src-tauri/src/downloads.rs`):
+
+- La descarga corre en el hilo `dicta-descarga` y su estado vive en Rust: `idle`, `downloading`, `applying` o `failed`. Cerrar las ventanas no la detiene.
+- Solo hay una a la vez. Después de cancelar, el estado pasa a `idle` cuando el hilo termina, así que dos hilos nunca escriben el mismo `.part`.
+- El evento `model:download` lleva el estado a las ventanas, hasta 10 veces por segundo. La bandeja muestra el porcentaje.
+- El modelo se guarda en los ajustes al terminar, no al empezar. Mientras tanto se dicta con el actual. El cambio usa el mismo reinicio que los demás ajustes, que espera a un dictado en curso (ADR 0022).
+- `settings:changed` avisa a las ventanas de que hay ajustes nuevos. No lleva datos: cada una los vuelve a leer del disco.
+- Con todas las ventanas cerradas, la píldora avisa el resultado con `modelReady` o `downloadFailed`. Con una abierta, ya lo dice la barra.
+- «Salir» no espera la descarga: el `.part` queda en disco.
+
+**Modelo dañado:** cuenta como faltante.
+
+| Comprobación | Cuándo | Si falla |
+| --- | --- | --- |
+| Tamaño del modelo de voz y del VAD | Al cargar el modelo | Cuenta como faltante |
+| SHA-256 del VAD | Al cargar el modelo | Se borra y cuenta como faltante |
+| SHA-256 del modelo de voz | Si whisper.cpp no lo pudo cargar | Se borra y cuenta como faltante |
+| Tamaño y SHA-256 del modelo de voz | Al cambiar de modelo, antes de guardar | `set_model` devuelve `modelMissing` y el actual sigue funcionando |
+
+- El VAD se comprueba siempre porque whisper.cpp no lo abre hasta el primer dictado. Mide menos de 1 MB.
+
 **Privacidad:** la petición no lleva datos de la persona ni del equipo. Solo van las cabeceras que pone `ureq` y, al retomar, `Range`.
 
 Se descartan:
@@ -60,6 +82,7 @@ Se descartan:
 - Un puerto `ModelDownloader` en `dicta-core`. El núcleo no lo usaría.
 - Calcular el SHA-256 mientras se descarga. Al retomar habría que leer de todos modos lo que ya está en disco.
 - Reintentos automáticos. La persona decide con un botón.
+- Calcular el SHA-256 del modelo de voz en cada arranque. Con el preciso, retrasaría la app cada vez.
 - Fijar una revisión del repositorio de Hugging Face en las URL. El SHA-256 ya detecta cualquier cambio.
 
 ## Consecuencias
@@ -68,5 +91,7 @@ Se descartan:
 - Si Hugging Face cambia un archivo, la descarga falla y hace falta una versión nueva de la app. El README conserva los pasos manuales.
 - Una descarga cancelada puede dejar hasta 190 MB en un `.part`. Se aprovecha si la persona vuelve a elegir ese modelo.
 - No se lee el proxy configurado en Windows. `ureq` sí respeta las variables de entorno `HTTPS_PROXY` y `NO_PROXY`.
-- Comprobar el modelo rápido tarda cerca de 1 s en una compilación de desarrollo.
+- Comprobar el modelo rápido tarda cerca de 1 s en una compilación de desarrollo, y el preciso cerca de 4 s.
+- Un modelo recién descargado se comprueba dos veces: al terminar la descarga y antes de guardarlo en los ajustes. Se acepta para no tener dos caminos que cambien de modelo.
+- No hay forma de borrar un modelo desde la app: los dos pueden quedar en disco.
 - Las pruebas usan un servidor HTTP local con `TcpListener`. La que baja el VAD de Hugging Face, y luego lo retoma desde la mitad, lleva `#[ignore]` porque necesita internet.

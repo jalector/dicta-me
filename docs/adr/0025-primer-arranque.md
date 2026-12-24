@@ -47,14 +47,22 @@ Hasta SPEC 05, la falta del modelo se avisaba en rojo en la píldora (ADR 0019).
 - El paso 1 marca el modelo que tiene una descarga a medias o, si no hay, el de los ajustes. Si los dos están a medias, decide el de los ajustes.
 - La barra de la descarga se ve abajo en los tres pasos. Cancelar regresa al paso 1 de inmediato, pero no se puede empezar otra descarga hasta que termine el hilo de la anterior.
 - La ventana empieza en el paso 2 si ya hay una descarga en curso: el modelo está elegido.
-- Cada paso le da el foco a su título al aparecer, para seguir con el teclado desde ahí.
+- Los pasos 1 y 2 le dan el foco a su título al aparecer, para seguir con el teclado desde ahí. El paso 3 se lo da al cuadro de texto.
 - La ventana se puede cerrar en cualquier momento. La descarga sigue, y la píldora avisa al terminar.
+
+**Prueba de micrófono** (`mic_test.rs`, `useMicTest.ts` y `micTest.ts`):
+
+- `LevelMonitor`, en `dicta-adapters`, mide el nivel igual que al dictar (ADR 0018), pero descarta el audio: no lo guarda ni en memoria (RNF-03).
+- El nivel sale por `microphone:level` y no por `audio:level`, para que la prueba no mueva la onda de la píldora.
+- El micrófono solo está abierto en el paso 2. La interfaz espera a que abra antes de pedir que se cierre, porque Tauri no garantiza el orden de dos comandos a la vez. Si la ventana se destruye, lo cierra Rust.
+- Cinco niveles seguidos de 0.35 o más, unos 250 ms, cuentan como voz. A los 5 s sin voz aparece una sugerencia. Nada de esto impide continuar.
 
 **Dictado de prueba** (`DictationStep.tsx`):
 
 - El texto llega por el camino real: atajo, transcripción y Ctrl+V. El cuadro recibe el foco al entrar al paso y al guardar otro atajo.
 - La instrucción aparece cuando la descarga está en `idle`, el modelo de los ajustes está en disco y `startup_notice` devuelve `null`.
 - Un pegado en el cuadro confirma el dictado. Escribir a mano no cuenta.
+- Si el dictado no arranca por un motivo distinto del atajo, el paso muestra «Sin dictado: no se pudo iniciar», como la píldora.
 - Si el atajo está ocupado, se cambia ahí mismo. Si la ventana está cerrada al terminar la descarga, se abren los ajustes en General, como al arrancar (ADR 0023).
 
 **La píldora sobre las ventanas de dicta-me** (`pill.rs`):
@@ -66,6 +74,7 @@ Se descartan:
 
 - Repetir el primer arranque hasta completar los pasos. Habría que guardar en `settings.json` cuáles se hicieron.
 - Devolver el foco a la ventana después de mostrar la píldora con `set_focus`. Tauri puede simular una pulsación de Alt para lograrlo, y soltaría un atajo que se mantiene, como Ctrl+Alt+Espacio.
+- Medir el nivel con `CpalAudioSource`. Acumularía en memoria el audio de toda la prueba.
 - Un paso obligatorio tras otro. Un micrófono que falla dejaría a la persona atascada, y esperar la descarga sin hacer nada alarga el proceso.
 - Una pestaña de los ajustes en lugar de una ventana. La persona vería opciones que todavía no necesita.
 - Cancelar la descarga al cerrar la ventana, o preguntar antes de cerrar.
@@ -75,4 +84,7 @@ Se descartan:
 - La ventana toma el foco al arrancar. Solo pasa cuando no se puede dictar y la persona acaba de abrir la app.
 - Si alguien borra los modelos, el primer arranque vuelve a aparecer.
 - No se puede volver a abrir desde los ajustes con el modelo ya descargado.
+- Si la descarga falla en los pasos 2 o 3, la barra solo ofrece Reintentar. Para elegir el otro modelo hay que cerrar la ventana y volver a abrirla.
+- Si Windows bloquea el micrófono y la persona da el permiso, la prueba no se repite sola: hay que elegir otro micrófono o volver a entrar al paso.
+- El límite de voz es una constante. Si no sirve para un micrófono, se ajusta en `micTest.ts`.
 - La ventana se prueba con Vitest y `mockIPC`. Crearla, enfocarla y su aspecto se prueban a mano con `tauri dev`.
