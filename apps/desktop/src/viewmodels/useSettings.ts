@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getSettings,
   setHotkey,
+  setMicrophone,
   setMode,
   type DictationMode,
   type SettingsError,
@@ -33,6 +34,8 @@ export interface SettingsView {
   error: { field: SettingsField; message: string } | null;
   changeHotkey: (hotkey: string) => void;
   changeMode: (mode: DictationMode) => void;
+  /** `null`: predeterminado del sistema. */
+  changeMicrophone: (microphone: string | null) => void;
 }
 
 /**
@@ -112,6 +115,9 @@ export function useSettings(): SettingsView {
     },
     changeMode: (mode) => {
       void apply("mode", mode, setMode);
+    },
+    changeMicrophone: (microphone) => {
+      void apply("microphone", microphone, setMicrophone);
     },
   };
 }

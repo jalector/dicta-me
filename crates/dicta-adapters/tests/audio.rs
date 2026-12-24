@@ -1,13 +1,14 @@
 //! Pruebas del adaptador de micrófono (RF-02) y del nivel de audio (RF-05).
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::f32::consts::PI;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use dicta_adapters::audio::{
-    CpalAudioSource, LEVEL_CEILING_DB, LEVEL_FLOOR_DB, LevelMeter, level_from_rms, resample_to_16k,
-    to_mono,
+    CpalAudioSource, LEVEL_CEILING_DB, LEVEL_FLOOR_DB, LevelMeter, input_device_names,
+    level_from_rms, resample_to_16k, to_mono,
 };
 use dicta_core::ports::AudioSource;
 
@@ -78,6 +79,17 @@ fn rf02_records_from_default_microphone() {
         "muestras: {}",
         audio.samples.len()
     );
+}
+
+#[test]
+#[ignore = "necesita un micrófono conectado"]
+fn rf02_lists_input_devices_without_repeats() {
+    let names = input_device_names().expect("lista de micrófonos");
+
+    assert!(!names.is_empty());
+    assert!(names.iter().all(|name| !name.is_empty()), "{names:?}");
+    let unique: HashSet<&String> = names.iter().collect();
+    assert_eq!(unique.len(), names.len(), "{names:?}");
 }
 
 #[test]

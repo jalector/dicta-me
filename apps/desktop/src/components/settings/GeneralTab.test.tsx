@@ -32,6 +32,9 @@ beforeEach(() => {
       if (cmd === "get_settings") {
         return saved;
       }
+      if (cmd === "list_microphones") {
+        return [];
+      }
       if (cmd.startsWith("set_")) {
         changes.push([cmd, payload]);
         if (holdChanges) {
@@ -270,19 +273,20 @@ describe("GeneralTab", () => {
   it("rf07_tabs_work_with_the_keyboard", async () => {
     await renderGeneral();
     const general = screen.getByRole("tab", { name: "General" });
+    const audio = screen.getByRole("tab", { name: "Audio" });
     const history = screen.getByRole("tab", { name: "Historial" });
     expect(general).toHaveAttribute("aria-selected", "true");
 
     general.focus();
     fireEvent.keyDown(general, { key: "ArrowRight" });
-    expect(history).toHaveFocus();
-    expect(history).toHaveAttribute("aria-selected", "true");
+    expect(audio).toHaveFocus();
+    expect(audio).toHaveAttribute("aria-selected", "true");
 
+    fireEvent.keyDown(audio, { key: "End" });
+    expect(history).toHaveFocus();
     // Da la vuelta al llegar al final.
     fireEvent.keyDown(history, { key: "ArrowRight" });
     expect(general).toHaveFocus();
-    fireEvent.keyDown(general, { key: "End" });
-    expect(history).toHaveFocus();
     await act(async () => {});
   });
 });

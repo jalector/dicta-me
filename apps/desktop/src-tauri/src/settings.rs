@@ -5,6 +5,7 @@
 
 use std::sync::PoisonError;
 
+use dicta_adapters::audio;
 use dicta_adapters::storage::JsonSettingsRepository;
 use dicta_core::model::{DictationMode, Hotkey, Replacement, Settings};
 use dicta_core::ports::SettingsRepository;
@@ -124,6 +125,27 @@ pub async fn set_mode(app: AppHandle, mode: ModePayload) -> Result<SettingsPaylo
         Ok(replace(&mut settings.mode, mode.into()))
     })
     .await
+}
+
+/// Cambia el micrófono. `None` es el predeterminado del sistema. No comprueba que esté
+/// conectado: mientras falte, se dicta con el predeterminado.
+#[tauri::command]
+pub async fn set_microphone(
+    app: AppHandle,
+    microphone: Option<String>,
+) -> Result<SettingsPayload, SettingsError> {
+    update(app, move |_, settings| {
+        Ok(replace(&mut settings.microphone, microphone))
+    })
+    .await
+}
+
+/// Nombres de los micrófonos conectados, sin repetir. No abre ninguno.
+///
+/// El detalle de un error solo sale en stderr.
+#[tauri::command(async)]
+pub fn list_microphones() -> Result<Vec<String>, ()> {
+    audio::input_device_names().map_err(|e| eprintln!("dicta-me: {e}"))
 }
 
 /// Aplica un cambio en el orden del ADR 0022. `change` modifica los ajustes leídos del

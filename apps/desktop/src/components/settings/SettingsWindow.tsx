@@ -1,6 +1,7 @@
 import { useRef, type ComponentType, type KeyboardEvent } from "react";
 import { useSettings, type SettingsView } from "../../viewmodels/useSettings";
 import { useSettingsTab } from "../../viewmodels/useSettingsTab";
+import { AudioTab } from "./AudioTab";
 import { GeneralTab } from "./GeneralTab";
 import { HistoryTab } from "./HistoryTab";
 import "./Settings.css";
@@ -14,6 +15,7 @@ interface TabDefinition {
 /** Pestañas en orden. La primera es la que se abre por defecto. */
 const TABS: readonly [TabDefinition, ...TabDefinition[]] = [
   { id: "general", label: "General", Panel: GeneralTab },
+  { id: "audio", label: "Audio", Panel: AudioTab },
   { id: "history", label: "Historial", Panel: HistoryTab },
 ];
 

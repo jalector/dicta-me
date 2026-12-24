@@ -65,7 +65,9 @@ fn main() {
             history::copy_text,
             settings::get_settings,
             settings::set_hotkey,
-            settings::set_mode
+            settings::set_mode,
+            settings::set_microphone,
+            settings::list_microphones
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la app de Tauri");

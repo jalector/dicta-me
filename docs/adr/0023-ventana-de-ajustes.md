@@ -11,6 +11,7 @@ La especificación pide una ventana de ajustes e historial con pestañas, que se
 - Cuándo se crea la ventana, ni cómo conviven sus estilos con los de la píldora, que es transparente.
 - Con qué se construye. SPEC 04 dejó abierto si necesita una librería de componentes.
 - Cómo se elige un atajo, cuáles se aceptan y qué pasa si otra app ya lo usa.
+- Qué se ve si el micrófono elegido no está conectado.
 - Cómo leen los datos y copian al portapapeles las pestañas. La interfaz nunca llama a librerías de sistema, y toda entrada y salida de la sesión pasa por un puerto del núcleo.
 
 ## Decisión
@@ -40,7 +41,6 @@ La especificación pide una ventana de ajustes e historial con pestañas, que se
 - No hay puertos nuevos en el núcleo. Los puertos de la sección 6.4 son lo que necesita la sesión para dictar, y la sesión no copia textos del historial.
 - El historial se vuelve a leer con cada `session:history-added`, que sale después de guardar la entrada. Así la lista siempre es la del archivo.
 - Los comandos no devuelven el detalle de un error: sale en stderr. Los textos en español los pone la interfaz, como en la píldora (ADR 0019). Si el historial no se puede leer, la pestaña dice «No se pudo leer el historial».
-
 - Hay un comando por ajuste (`set_hotkey`, `set_mode`…). Cada uno cambia un solo campo de los ajustes del disco, los guarda y reinicia la sesión (ADR 0022). Devuelven los ajustes ya aplicados, o el nombre de un error: `hotkeyInvalid`, `hotkeyTaken`, `storage` o `startFailed`.
 - Si los ajustes no se pueden leer, la ventana dice «No se pudieron leer los ajustes».
 
@@ -53,14 +53,21 @@ La especificación pide una ventana de ajustes e historial con pestañas, que se
 - Antes de guardar, `is_available` registra el atajo y lo suelta. Si otra app lo usa, el anterior sigue funcionando y no hay nada que deshacer.
 - El atajo actual sigue activo durante la captura. Pulsarlo empieza un dictado normal.
 
+**Elegir el micrófono:**
+
+- `list_microphones` devuelve los nombres de `input_device_names`, de `dicta-adapters`, sin abrir ningún micrófono. Tampoco pasa por un puerto nuevo.
+- La lista se lee al abrir la pestaña y cada vez que la ventana recupera el foco. Si no se puede leer, la pestaña dice «No se pudo leer la lista de micrófonos».
+- Un micrófono elegido que no está en la lista se conserva como «(no conectado)». Mientras tanto se dicta con el predeterminado del sistema, y al reconectarlo se vuelve a usar (ADR 0013).
+- Dos micrófonos con el mismo nombre se ven como uno solo. El adaptador usa el primero.
+
 Se descartan:
 
 - Definir la ventana oculta en `tauri.conf.json`, como la píldora. Sería otro proceso de WebView2 en memoria aunque nadie abra los ajustes.
 - Una segunda página de Vite. Cambia la compilación, y las dos ventanas comparten casi todo.
 - Fluent UI React o Radix. Son dependencias grandes, o varias, para cuatro pestañas con pocos controles.
 - Agregar la entrada del evento a la lista sin volver a leer. Habría que repetir en la interfaz el límite de 20 entradas.
-
 - Casillas para los modificadores y una lista de teclas. Son más lentas de usar.
+- Leer la lista de micrófonos cada pocos segundos, o escuchar los cambios de Windows. Es más trabajo para algo que ocurre pocas veces.
 - Suspender el atajo actual durante la captura. Pediría otro estado más en la sesión.
 
 ## Consecuencias

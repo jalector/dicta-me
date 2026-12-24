@@ -39,6 +39,21 @@ export function setMode(mode: DictationMode): Promise<SettingsPayload> {
   return invoke<SettingsPayload>("set_mode", { mode });
 }
 
+/**
+ * Guarda y aplica el micrófono; `null` es el predeterminado del sistema. Espera a que
+ * termine un dictado en curso.
+ */
+export function setMicrophone(
+  microphone: string | null,
+): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_microphone", { microphone });
+}
+
+/** Nombres de los micrófonos conectados, sin repetir. */
+export function listMicrophones(): Promise<string[]> {
+  return invoke<string[]>("list_microphones");
+}
+
 /** Los últimos 20 textos dictados, el más reciente primero (RF-09). */
 export function recentHistory(): Promise<HistoryPayload[]> {
   return invoke<HistoryPayload[]>("recent_history");

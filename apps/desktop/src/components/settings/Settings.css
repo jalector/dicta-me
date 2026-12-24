@@ -130,6 +130,10 @@
 .settings-group legend {
   float: left;
   padding: 0;
+}
+
+.settings-group legend,
+.settings-label {
   font-weight: 600;
 }
 
@@ -154,6 +158,17 @@
 .settings-choice input {
   margin: 0;
   accent-color: var(--settings-accent);
+}
+
+.settings-select {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--settings-border);
+  border-radius: 4px;
+  background: var(--settings-card);
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
 }
 
 .settings-hotkey {
