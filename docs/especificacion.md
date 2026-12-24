@@ -118,7 +118,7 @@ Si el dictado no puede arrancar (falta el modelo, el atajo está ocupado u otro 
 | --- | --- | --- |
 | Píldora flotante | Estado del dictado y nivel de audio, o un aviso de la app | Mientras se dicta, o unos segundos con un aviso |
 | Menú de la bandeja | Pausar, historial, ajustes, salir | Clic en el icono |
-| Ventana de ajustes e historial | Pestañas: General (atajo, modo), Audio (micrófono), Modelo, Diccionario, Historial | Desde el menú |
+| Ventana de ajustes e historial | Pestañas: General (atajo, modo), Audio (micrófono), Diccionario, Historial y, desde SPEC 06, Modelo | Desde el menú, al abrir dicta-me por segunda vez, o al arrancar con el atajo ocupado |
 
 ---
 
@@ -136,6 +136,7 @@ flowchart TB
     VM["ViewModels (hooks de React)"]
   end
   Bandeja["Menú de la bandeja (src-tauri)"]
+  Comandos["Comandos de ajustes e historial (src-tauri)"]
   subgraph Core["Núcleo: crate dicta-core en Rust, sin dependencias de plataforma"]
     Session["DictationSession + máquina de estados"]
     PAudio["AudioSource"]
@@ -155,8 +156,11 @@ flowchart TB
   end
   Pildora --> VM
   Ajustes --> VM
-  VM -- "comandos de Tauri" --> Session
+  VM -- "comandos de Tauri" --> Comandos
+  Comandos -- "leer y guardar" --> PRepo
+  Comandos -- "reiniciar" --> Session
   Bandeja -- "pausar, activar y salir" --> Session
+  Bandeja -- "abrir la ventana" --> Ajustes
   Session --> PAudio
   Session --> PSTT
   Session --> PIns
@@ -178,9 +182,11 @@ flowchart TB
 
 La bandeja vive en `src-tauri`, no en React: llama directo a la sesión para pausar, activar y salir, y el observador le avisa cada cambio de estado. Así funciona aunque la ventana web no haya cargado (ADR 0020).
 
+Los comandos de ajustes también viven en `src-tauri`. Cada uno guarda un cambio y reinicia la sesión para aplicarlo, sin volver a cargar el modelo. Si hay un dictado en curso, espera a que termine (ADR 0022). La lista de micrófonos y el botón Copiar del historial usan los adaptadores sin pasar por la sesión, que no los necesita (ADR 0023).
+
 El nivel de audio de la onda no pasa por el núcleo: el adaptador de micrófono lo entrega a un callback, y `src-tauri` lo emite como el evento `audio:level`. Es un número de 0 a 1; el audio nunca sale del adaptador (ADR 0018).
 
-Si el dictado no puede arrancar, `src-tauri` emite el evento `app:notice` y la píldora muestra el motivo. Como el evento puede salir antes de que la ventana cargue, la píldora también pide el comando `startup_notice` al cargar (ADR 0019).
+Si el dictado no puede arrancar, `src-tauri` emite el evento `app:notice` y la píldora muestra el motivo. Como el evento puede salir antes de que la ventana cargue, la píldora también pide el comando `startup_notice` al cargar (ADR 0019). Si el motivo es que otra app usa el atajo, además se abre la ventana de ajustes para elegir otro (ADR 0023).
 
 `dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016).
 
@@ -384,8 +390,8 @@ M4 se desarrolla en tres specs de `specs/`:
 | Spec | Contenido | Requerimientos |
 | --- | --- | --- |
 | SPEC 04 | Píldora flotante, menú de la bandeja e instancia única | RF-05, RF-06 |
-| SPEC 05 | Ventana de ajustes, historial, diccionario y modo alternar | RF-07, RF-09, RF-10, RF-11 |
-| SPEC 06 | Descarga de modelos, pestaña Modelo y primer arranque | RF-08 |
+| SPEC 05 | Ventana de ajustes, historial, diccionario y modo alternar | RF-07 (sin el modelo), RF-09, RF-10, RF-11 |
+| SPEC 06 | Descarga de modelos, pestaña Modelo y primer arranque | RF-07 (modelo), RF-08 |
 
 Si al terminar M3 la latencia supera 3 s, se optimiza la configuración de whisper.cpp (hilos, VAD, cuantización) hasta cumplir RNF-01 antes de empezar M4.
 

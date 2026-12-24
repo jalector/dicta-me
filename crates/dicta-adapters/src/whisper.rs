@@ -4,7 +4,7 @@
 //! whisper.cpp quita los silencios antes de transcribir (ADR 0013).
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use dicta_core::error::CoreError;
 use dicta_core::model::{AudioBuffer, Language, Transcript};
@@ -104,6 +104,30 @@ impl Transcriber for WhisperTranscriber {
         Ok(Transcript {
             text: keep_confident(&segments),
         })
+    }
+}
+
+/// `WhisperTranscriber` compartido entre sesiones (ADR 0022).
+///
+/// La sesión es dueña de su `Transcriber` y lo suelta al terminar. Cada sesión recibe
+/// un clon, así que reiniciarla no vuelve a cargar el modelo.
+#[derive(Clone)]
+pub struct SharedTranscriber(Arc<WhisperTranscriber>);
+
+impl From<WhisperTranscriber> for SharedTranscriber {
+    fn from(transcriber: WhisperTranscriber) -> Self {
+        Self(Arc::new(transcriber))
+    }
+}
+
+impl Transcriber for SharedTranscriber {
+    fn transcribe(
+        &self,
+        audio: &AudioBuffer,
+        language: Language,
+        initial_prompt: Option<&str>,
+    ) -> Result<Transcript, CoreError> {
+        self.0.transcribe(audio, language, initial_prompt)
     }
 }
 

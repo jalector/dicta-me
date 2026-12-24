@@ -225,10 +225,10 @@ fn rf11_applies_dictionary_before_insert() {
 
     assert_eq!(
         until_idle(&events),
-        successful_dictation("Instala dicta-me, \n")
+        successful_dictation("Instala dicta-me\n")
     );
-    assert_eq!(fakes.inserter.texts(), ["Instala dicta-me, \n"]);
-    assert_eq!(fakes.history.texts(), ["Instala dicta-me, \n"]);
+    assert_eq!(fakes.inserter.texts(), ["Instala dicta-me\n"]);
+    assert_eq!(fakes.history.texts(), ["Instala dicta-me\n"]);
 }
 
 #[test]

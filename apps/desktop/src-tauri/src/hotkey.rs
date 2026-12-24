@@ -13,6 +13,8 @@ use dicta_core::ports::{HotkeyCallback, HotkeyListener};
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
+use crate::settings::SettingsError;
+
 /// Adaptador de `HotkeyListener` con el plugin de atajos globales de Tauri.
 ///
 /// El atajo queda registrado mientras exista el adaptador.
@@ -97,6 +99,66 @@ pub fn to_plugin_shortcut(hotkey: &Hotkey) -> Result<Shortcut, CoreError> {
     Ok(Shortcut::new(Some(mods), key))
 }
 
+/// Valida un atajo elegido en la ventana de ajustes (RF-07).
+///
+/// Pide `Ctrl`, `Alt` o `Win` con otra tecla, o una tecla de función. Una letra sola,
+/// o con `Shift`, no se podría volver a escribir en ninguna app. La regla no aplica al
+/// atajo que ya está en `settings.json`.
+pub fn validate_choice(hotkey: &Hotkey) -> Result<Shortcut, SettingsError> {
+    let shortcut = to_plugin_shortcut(hotkey).map_err(|_| SettingsError::HotkeyInvalid)?;
+    let has_modifier = shortcut
+        .mods
+        .intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER);
+    if has_modifier || is_function_key(shortcut.key) {
+        Ok(shortcut)
+    } else {
+        Err(SettingsError::HotkeyInvalid)
+    }
+}
+
+/// Indica si esta app ya tiene registrado el atajo.
+pub fn is_registered(app: &AppHandle, shortcut: Shortcut) -> bool {
+    app.global_shortcut().is_registered(shortcut)
+}
+
+/// Indica si el atajo está libre: lo registra y lo suelta enseguida.
+///
+/// Pasa por el hilo principal y espera su respuesta, así que no se llama desde él.
+pub fn is_available(app: &AppHandle, shortcut: Shortcut) -> bool {
+    let shortcuts = app.global_shortcut();
+    shortcuts.register(shortcut).is_ok() && shortcuts.unregister(shortcut).is_ok()
+}
+
+fn is_function_key(key: Code) -> bool {
+    use Code::*;
+    matches!(
+        key,
+        F1 | F2
+            | F3
+            | F4
+            | F5
+            | F6
+            | F7
+            | F8
+            | F9
+            | F10
+            | F11
+            | F12
+            | F13
+            | F14
+            | F15
+            | F16
+            | F17
+            | F18
+            | F19
+            | F20
+            | F21
+            | F22
+            | F23
+            | F24
+    )
+}
+
 /// Filtro de autorrepetición: deja pasar un `Pressed` solo si el atajo estaba
 /// suelto, y un `Released` solo si estaba presionado.
 #[derive(Debug, Default)]
@@ -141,6 +203,37 @@ mod tests {
             assert!(
                 matches!(to_plugin_shortcut(&hotkey(text)), Err(CoreError::Hotkey(_))),
                 "debía rechazar «{text}»"
+            );
+        }
+    }
+
+    #[test]
+    fn rf07_accepts_hotkeys_with_modifier_or_function_key() {
+        for text in [
+            "Ctrl+Alt+Space",
+            "Ctrl+D",
+            "Alt+1",
+            "Win+Shift+D",
+            "F9",
+            "F24",
+            "Shift+F1",
+        ] {
+            let chosen = hotkey(text);
+            assert_eq!(
+                validate_choice(&chosen),
+                Ok(to_plugin_shortcut(&chosen).expect("atajo válido")),
+                "«{text}»"
+            );
+        }
+    }
+
+    #[test]
+    fn rf07_rejects_hotkeys_that_would_block_typing() {
+        for text in ["D", "Shift+D", "Space", "Enter", "Ctrl+Alt", "Ctrl+Ñ", ""] {
+            assert_eq!(
+                validate_choice(&hotkey(text)),
+                Err(SettingsError::HotkeyInvalid),
+                "«{text}»"
             );
         }
     }

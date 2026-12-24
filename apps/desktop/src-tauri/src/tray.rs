@@ -13,6 +13,7 @@ use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, Wry};
 
+use crate::settings_window::{self, SettingsTab};
 use crate::state::{AppState, AppStatus, StartFailure};
 
 const TRAY_ID: &str = "dicta-me";
@@ -29,12 +30,12 @@ pub struct TrayView {
     /// Pausar o Activar.
     pub toggle_label: &'static str,
     pub toggle_enabled: bool,
-    pub quit_enabled: bool,
+    /// Historial, Ajustes y Salir.
+    pub actions_enabled: bool,
     pub gray_icon: bool,
 }
 
-/// Vista de la bandeja para `status`. Historial y Ajustes no aparecen: están
-/// siempre desactivados hasta SPEC 05.
+/// Vista de la bandeja para `status`.
 pub fn tray_view(status: AppStatus) -> TrayView {
     let (tooltip, toggle_label, toggle_enabled, gray_icon) = match status {
         AppStatus::Starting => ("dicta-me: iniciando…", "Pausar", false, true),
@@ -65,7 +66,7 @@ pub fn tray_view(status: AppStatus) -> TrayView {
         tooltip,
         toggle_label,
         toggle_enabled,
-        quit_enabled: status != AppStatus::Quitting,
+        actions_enabled: status != AppStatus::Quitting,
         gray_icon,
     }
 }
@@ -90,6 +91,8 @@ pub fn to_gray(rgba: &[u8]) -> Vec<u8> {
 struct Tray {
     icon: TrayIcon<Wry>,
     toggle: MenuItem<Wry>,
+    history: MenuItem<Wry>,
+    settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
     color: Image<'static>,
     gray: Image<'static>,
@@ -113,11 +116,22 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         view.toggle_enabled,
         None::<&str>,
     )?;
-    // Historial y Ajustes llegan con SPEC 05.
-    let history = MenuItem::with_id(app, HISTORY_ID, "Historial", false, None::<&str>)?;
-    let settings = MenuItem::with_id(app, SETTINGS_ID, "Ajustes", false, None::<&str>)?;
+    let history = MenuItem::with_id(
+        app,
+        HISTORY_ID,
+        "Historial",
+        view.actions_enabled,
+        None::<&str>,
+    )?;
+    let settings = MenuItem::with_id(
+        app,
+        SETTINGS_ID,
+        "Ajustes",
+        view.actions_enabled,
+        None::<&str>,
+    )?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, QUIT_ID, "Salir", view.quit_enabled, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT_ID, "Salir", view.actions_enabled, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &history, &settings, &separator, &quit])?;
 
     let initial_icon = if view.gray_icon { &gray } else { &color };
@@ -133,6 +147,8 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     app.manage(Tray {
         icon,
         toggle,
+        history,
+        settings,
         quit,
         color,
         gray,
@@ -172,12 +188,16 @@ fn show(app: &AppHandle) -> tauri::Result<()> {
     tray.icon.set_tooltip(Some(view.tooltip))?;
     tray.toggle.set_text(view.toggle_label)?;
     tray.toggle.set_enabled(view.toggle_enabled)?;
-    tray.quit.set_enabled(view.quit_enabled)
+    tray.history.set_enabled(view.actions_enabled)?;
+    tray.settings.set_enabled(view.actions_enabled)?;
+    tray.quit.set_enabled(view.actions_enabled)
 }
 
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         TOGGLE_ID => toggle_pause(app),
+        HISTORY_ID => settings_window::open(app, Some(SettingsTab::History)),
+        SETTINGS_ID => settings_window::open(app, Some(SettingsTab::General)),
         QUIT_ID => quit(app),
         _ => {}
     }
@@ -186,16 +206,16 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
 /// Pausa o reanuda la sesión (RF-06). La opción del menú cambia cuando la sesión
 /// avisa `Paused` o `Idle`, no aquí.
 ///
-/// Corre en el hilo principal, que nunca espera el candado de la sesión: si el hilo
-/// de arranque o el de salida lo tienen, el clic se ignora.
+/// Corre en el hilo principal, que nunca espera el candado de la sesión: si otro hilo
+/// la está arrancando, reiniciando o cerrando, el clic se ignora.
 fn toggle_pause(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let session = match state.session().try_lock() {
-        Ok(session) => session,
+    let runtime = match state.runtime().try_lock() {
+        Ok(runtime) => runtime,
         Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
         Err(TryLockError::WouldBlock) => return,
     };
-    let Some(session) = session.as_ref() else {
+    let Some(session) = runtime.session.as_ref() else {
         return;
     };
     match state.status() {
@@ -218,11 +238,12 @@ fn quit(app: &AppHandle) {
         .name("dicta-salida".into())
         .spawn(move || {
             let state = handle.state::<AppState>();
-            // Espera al hilo de arranque si todavía está cargando el modelo.
+            // Espera al hilo que esté arrancando o reiniciando la sesión.
             let session = state
-                .session()
+                .runtime()
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
+                .session
                 .take();
             // Soltar la sesión descarta una grabación en curso y espera a que termine
             // la transcripción, con su historial y su pegado.
@@ -243,14 +264,14 @@ mod tests {
         tooltip: &'static str,
         toggle_label: &'static str,
         toggle_enabled: bool,
-        quit_enabled: bool,
+        actions_enabled: bool,
         gray_icon: bool,
     ) -> TrayView {
         TrayView {
             tooltip,
             toggle_label,
             toggle_enabled,
-            quit_enabled,
+            actions_enabled,
             gray_icon,
         }
     }

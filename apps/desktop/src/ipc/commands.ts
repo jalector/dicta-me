@@ -1,0 +1,80 @@
+// Comandos de Tauri de la ventana de ajustes y tipos de sus respuestas. Repiten a
+// mano el contrato de `history.rs`, `notices.rs` y `settings.rs`, en `apps/desktop/src-tauri/src`
+// (ADR 0022 y ADR 0023).
+import { invoke } from "@tauri-apps/api/core";
+import type { HistoryPayload, NoticeName } from "./events";
+
+export type DictationMode = "hold" | "toggle";
+
+export interface Replacement {
+  from: string;
+  to: string;
+}
+
+export interface SettingsPayload {
+  /** Por ejemplo `"Ctrl+Alt+Space"`. */
+  hotkey: string;
+  mode: DictationMode;
+  /** `null`: micrófono predeterminado del sistema. */
+  microphone: string | null;
+  dictionary: Replacement[];
+}
+
+/** Con qué rechazan los comandos `set_*`. */
+export type SettingsError =
+  "hotkeyInvalid" | "hotkeyTaken" | "storage" | "startFailed";
+
+/** Ajustes guardados (RF-07). */
+export function getSettings(): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("get_settings");
+}
+
+/** Guarda y aplica el atajo. Espera a que termine un dictado en curso. */
+export function setHotkey(hotkey: string): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_hotkey", { hotkey });
+}
+
+/** Guarda y aplica el modo (RF-10). Espera a que termine un dictado en curso. */
+export function setMode(mode: DictationMode): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_mode", { mode });
+}
+
+/**
+ * Guarda y aplica el micrófono; `null` es el predeterminado del sistema. Espera a que
+ * termine un dictado en curso.
+ */
+export function setMicrophone(
+  microphone: string | null,
+): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_microphone", { microphone });
+}
+
+/**
+ * Guarda y aplica el diccionario completo (RF-11). Espera a que termine un dictado en
+ * curso.
+ */
+export function setDictionary(
+  dictionary: Replacement[],
+): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_dictionary", { dictionary });
+}
+
+/** Nombres de los micrófonos conectados, sin repetir. */
+export function listMicrophones(): Promise<string[]> {
+  return invoke<string[]>("list_microphones");
+}
+
+/** Por qué no hay dictado, o `null` si funciona o todavía arranca. */
+export function startupNotice(): Promise<NoticeName | null> {
+  return invoke<NoticeName | null>("startup_notice");
+}
+
+/** Los últimos 20 textos dictados, el más reciente primero (RF-09). */
+export function recentHistory(): Promise<HistoryPayload[]> {
+  return invoke<HistoryPayload[]>("recent_history");
+}
+
+/** Deja `text` en el portapapeles. */
+export function copyText(text: string): Promise<void> {
+  return invoke("copy_text", { text });
+}

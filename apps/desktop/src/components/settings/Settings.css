@@ -1,0 +1,273 @@
+/*
+ * Ventana de ajustes e historial (RF-07, RF-09, RF-11). Sigue el tema claro u oscuro del
+ * sistema, con los colores de la píldora. La píldora también carga esta hoja: los
+ * estilos globales solo aplican a la ventana `settings` (ADR 0023).
+ */
+
+:root[data-window="settings"] {
+  --settings-background: #f3f3f3;
+  --settings-card: #ffffff;
+  --settings-text: #1a1a1a;
+  --settings-muted: #5d5d5d;
+  --settings-border: rgb(0 0 0 / 12%);
+  --settings-hover: rgb(0 0 0 / 5%);
+  --settings-accent: #005fb8;
+  --settings-error: #c42b1c;
+
+  color-scheme: light dark;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  background: var(--settings-background);
+  color: var(--settings-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-window="settings"] {
+    --settings-background: #202020;
+    --settings-card: #2c2c2c;
+    --settings-text: #ffffff;
+    --settings-muted: #c5c5c5;
+    --settings-border: rgb(255 255 255 / 12%);
+    --settings-hover: rgb(255 255 255 / 7%);
+    --settings-accent: #60cdff;
+    --settings-error: #ff99a4;
+  }
+}
+
+:root[data-window="settings"],
+:root[data-window="settings"] body,
+:root[data-window="settings"] #root {
+  height: 100%;
+  margin: 0;
+}
+
+/* Las pestañas quedan fijas y solo se desplaza el contenido. */
+.settings {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.settings-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 8px 20px 0;
+  border-bottom: 1px solid var(--settings-border);
+}
+
+.settings-tab {
+  padding: 8px 12px 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--settings-muted);
+  font: inherit;
+}
+
+.settings-tab:hover {
+  color: var(--settings-text);
+}
+
+.settings-tab[aria-selected="true"] {
+  border-bottom-color: var(--settings-accent);
+  color: var(--settings-text);
+  font-weight: 600;
+}
+
+.settings-panel {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+}
+
+.settings :focus-visible {
+  outline: 2px solid var(--settings-accent);
+  outline-offset: 1px;
+}
+
+.settings-note,
+.settings-empty {
+  margin: 0 0 12px;
+  color: var(--settings-muted);
+}
+
+.settings-error {
+  color: var(--settings-error);
+}
+
+.settings-card {
+  padding: 12px 16px;
+  border: 1px solid var(--settings-border);
+  border-radius: 6px;
+  background: var(--settings-card);
+}
+
+.settings-button {
+  min-width: 80px;
+  padding: 5px 12px;
+  border: 1px solid var(--settings-border);
+  border-radius: 4px;
+  background: var(--settings-card);
+  color: inherit;
+  font: inherit;
+}
+
+.settings-button:hover:not(:disabled) {
+  background: var(--settings-hover);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 0 12px;
+}
+
+/* Dentro de la tarjeta, y no sobre su borde. */
+.settings-group legend {
+  float: left;
+  padding: 0;
+}
+
+.settings-group legend,
+.settings-label {
+  font-weight: 600;
+}
+
+.settings-group:disabled {
+  opacity: 60%;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+}
+
+.settings-choice input {
+  margin: 0;
+  accent-color: var(--settings-accent);
+}
+
+.settings-select {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--settings-border);
+  border-radius: 4px;
+  background: var(--settings-card);
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.settings-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--settings-border);
+  border-radius: 4px;
+  background: var(--settings-background);
+  color: inherit;
+  font: inherit;
+}
+
+.settings-input[aria-invalid="true"] {
+  border-color: var(--settings-error);
+}
+
+.settings-hotkey {
+  padding: 5px 10px;
+  border: 1px solid var(--settings-border);
+  border-radius: 4px;
+  background: var(--settings-background);
+  font: inherit;
+}
+
+.settings-hint {
+  margin: 0;
+}
+
+.settings-hint:not(.settings-error) {
+  color: var(--settings-muted);
+}
+
+/* Abajo y a la vista, aunque la pestaña esté desplazada. */
+.settings-waiting {
+  position: sticky;
+  bottom: 0;
+  margin: 12px 0 0;
+  padding: 10px 16px;
+  border: 1px solid var(--settings-border);
+  border-radius: 6px;
+  background: var(--settings-card);
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-list .settings-group {
+  margin: 0;
+}
+
+.dictionary-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dictionary-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dictionary-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.dictionary-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dictionary-arrow {
+  color: var(--settings-muted);
+}
+
+.history-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--settings-muted);
+}
+
+.history-header time {
+  flex: 1;
+}
+
+/* Conserva los saltos de línea del dictado. */
+.history-text {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

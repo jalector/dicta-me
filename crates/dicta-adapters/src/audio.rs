@@ -194,6 +194,23 @@ fn open_stream(
     Ok((stream, sample_rate))
 }
 
+/// Nombres de los micrófonos conectados, en el orden del sistema y sin repetir. Son los
+/// que acepta `CpalAudioSource::new`: con dos iguales, el adaptador usa el primero.
+pub fn input_device_names() -> Result<Vec<String>, CoreError> {
+    let devices = cpal::default_host()
+        .input_devices()
+        .map_err(|e| CoreError::Audio(format!("no se pudo leer la lista de micrófonos: {e}")))?;
+
+    let mut names: Vec<String> = Vec::new();
+    // Un micrófono que se desconecta en este momento ya no tiene nombre: se omite.
+    for description in devices.filter_map(|device| device.description().ok()) {
+        if !names.iter().any(|name| name == description.name()) {
+            names.push(description.name().to_string());
+        }
+    }
+    Ok(names)
+}
+
 /// Busca el micrófono por nombre exacto. Si no lo encuentra, usa el predeterminado.
 fn find_device(host: &cpal::Host, microphone: Option<&str>) -> Option<cpal::Device> {
     if let Some(name) = microphone {
