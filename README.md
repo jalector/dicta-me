@@ -141,6 +141,23 @@ shasum -a 256 "$models"/*.bin
 
 Compara cada hash con la tabla. Si no coincide, borra el archivo y vuelve a bajarlo. Para el modelo preciso, repite el comando con `ggml-small-q5_1.bin`.
 
+## Ajustes
+
+Abre la ventana con **Ajustes** o **Historial**, en el menú del icono de la bandeja. También se abre al iniciar dicta-me por segunda vez, y al arrancar si otra app ya usa el atajo.
+
+| Pestaña | Qué se puede hacer |
+| --- | --- |
+| General | Cambiar el atajo y elegir entre mantenerlo presionado o pulsarlo para empezar y terminar |
+| Audio | Elegir el micrófono |
+| Diccionario | Agregar, editar y borrar reemplazos, por ejemplo «punto y aparte» por un salto de línea |
+| Historial | Ver y copiar los últimos 20 textos dictados |
+
+Cada cambio se guarda y se aplica al instante, sin reiniciar la app. Si hay un dictado en curso, se aplica al terminar.
+
+Un atajo lleva Ctrl, Alt o Win con otra tecla, o es una tecla F1 a F24. En un teclado en español, `Ctrl+Alt` equivale a AltGr: un atajo como `Ctrl+Alt+Q` o `Ctrl+Alt+2` impide escribir `@` mientras dicta-me está abierto.
+
+El modelo todavía se elige en `settings.json`, en la carpeta de datos, con `"model": "fast"` o `"model": "accurate"`. Su pestaña llega con SPEC 06.
+
 ## Comandos
 
 `pnpm --dir apps/desktop build` va antes de los comandos de Cargo: la app de Tauri no compila sin la carpeta `apps/desktop/dist/`.

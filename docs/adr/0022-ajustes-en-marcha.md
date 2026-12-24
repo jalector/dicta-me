@@ -15,6 +15,13 @@ SPEC 04 decidió hacerlo reiniciando la sesión y reutilizando el modelo cargado
 
 ## Decisión
 
+**Comandos** (`apps/desktop/src-tauri/src/settings.rs`):
+
+- Cada ajuste tiene su comando. Lee los ajustes del disco, cambia un solo campo, los guarda y reinicia la sesión. Si no cambia nada, no reinicia.
+- Todo ocurre con el candado de `Runtime` tomado, así que dos cambios seguidos se aplican de uno en uno y no se pisan.
+- Si no se puede guardar, el comando termina sin tocar la sesión.
+- Los comandos corren con `spawn_blocking`, porque pueden esperar a que termine un dictado. Si un cambio tarda más de 500 ms, la ventana lo explica.
+
 **Modelo compartido:**
 
 - `SharedTranscriber` (`crates/dicta-adapters/src/whisper.rs`) envuelve `WhisperTranscriber` en un `Arc`. Cada sesión recibe un clon.
@@ -36,6 +43,7 @@ SPEC 04 decidió hacerlo reiniciando la sesión y reutilizando el modelo cargado
 - `AppState::wait_change` espera cada cambio con una `Condvar` y un contador. Comparar el contador, y no el estado, ve también un cambio que va y vuelve, como `Ready` → `Busy` → `Ready`.
 - Al reiniciar, la app pasa a `Starting` y sigue el mismo camino que el arranque: `Ready` si funciona, o `Unavailable` con el motivo si falla.
 - Si la persona tenía la app en pausa, la sesión nueva queda en pausa.
+- Si el arranque falla, la píldora avisa y el comando devuelve `startFailed` solo cuando el motivo es distinto del que ya había. Sin esa regla, cambiar el diccionario con el atajo ocupado repetiría cada vez un aviso ya visto.
 - El reinicio nunca corre en el hilo principal, porque puede esperar varios segundos. El hilo principal sigue sin esperar el candado: mientras tanto, Pausar y Activar no hacen nada, y «Salir» espera en su propio hilo (ADR 0020).
 
 Se descartan:

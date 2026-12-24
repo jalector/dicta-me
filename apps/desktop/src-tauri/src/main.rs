@@ -38,6 +38,7 @@ use tauri::{AppHandle, Manager};
 use crate::events::{TauriSessionObserver, level_emitter};
 use crate::hotkey::TauriHotkeyListener;
 use crate::notices::Notice;
+use crate::settings_window::SettingsTab;
 use crate::state::{AppState, AppStatus, LoadedModel, Runtime, StartFailure};
 
 fn main() {
@@ -47,6 +48,7 @@ fn main() {
         // callback corre en la primera copia, en el hilo principal.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             notices::emit_notice(app, Notice::AlreadyRunning);
+            settings_window::open(app, None);
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
@@ -78,7 +80,7 @@ fn main() {
 /// mientras carga el modelo (ADR 0020).
 ///
 /// Sin dictado, la app sigue abierta: la píldora avisa el motivo y la bandeja queda
-/// gris con él.
+/// gris con él. Si el atajo está ocupado, abre los ajustes para elegir otro (ADR 0023).
 fn spawn_startup(app: AppHandle) -> io::Result<()> {
     thread::Builder::new()
         .name("dicta-arranque".into())
@@ -89,7 +91,10 @@ fn spawn_startup(app: AppHandle) -> io::Result<()> {
                 .runtime()
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            launch(&app, &mut runtime, AppStatus::Starting);
+            let failure = launch(&app, &mut runtime, AppStatus::Starting);
+            if failure == Some(StartFailure::Hotkey) {
+                settings_window::open(&app, Some(SettingsTab::General));
+            }
         })?;
     Ok(())
 }

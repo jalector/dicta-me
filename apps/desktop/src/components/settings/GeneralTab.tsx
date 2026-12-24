@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from "react";
 import type { DictationMode } from "../../ipc/commands";
 import { hotkeyLabel } from "../../viewmodels/hotkeyCapture";
+import { useBusyHotkey } from "../../viewmodels/useBusyHotkey";
 import { useHotkeyCapture } from "../../viewmodels/useHotkeyCapture";
 import type { SettingsView } from "../../viewmodels/useSettings";
 import { FieldMessage } from "./FieldMessage";
@@ -44,6 +45,8 @@ export function GeneralTab({ view }: { view: SettingsView }) {
 function HotkeyField({ view, hotkey }: { view: SettingsView; hotkey: string }) {
   const capture = useHotkeyCapture(view.changeHotkey);
   const capturing = capture.label !== null;
+  const busy = useBusyHotkey(view.applying);
+  const failed = view.error?.field === "hotkey";
 
   const onKey = (event: KeyboardEvent) => {
     if (!capturing) {
@@ -76,6 +79,11 @@ function HotkeyField({ view, hotkey }: { view: SettingsView; hotkey: string }) {
         <p className="settings-hint">Pulsa el nuevo atajo. Esc para cancelar</p>
       ) : (
         <FieldMessage view={view} field="hotkey" />
+      )}
+      {busy && !capturing && !failed && (
+        <p className="settings-hint settings-error" role="alert">
+          Otra app usa este atajo. Elige otro para poder dictar
+        </p>
       )}
     </fieldset>
   );

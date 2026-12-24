@@ -1,7 +1,9 @@
+import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App";
+import { STATE_CHANGED } from "./ipc/events";
 
 let commands: string[];
 
@@ -43,6 +45,10 @@ describe("App", () => {
     await act(async () => {});
 
     expect(screen.getByRole("tablist")).toBeInTheDocument();
-    expect(commands).not.toContain("startup_notice");
+    // Un dictado mueve la píldora, pero no desde esta ventana.
+    await act(async () => {
+      await emit(STATE_CHANGED, { state: "recording", error: null });
+    });
+    expect(commands).not.toContain("set_pill_visible");
   });
 });

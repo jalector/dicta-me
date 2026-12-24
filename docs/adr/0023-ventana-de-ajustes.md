@@ -8,6 +8,7 @@
 
 La especificación pide una ventana de ajustes e historial con pestañas, que se abre desde el menú de la bandeja (sección 5). No dice:
 
+- Qué más la abre. Con el atajo ocupado, la app arranca sin dictado (ADR 0020), y hacía falta editar `settings.json` y reiniciarla.
 - Cuándo se crea la ventana, ni cómo conviven sus estilos con los de la píldora, que es transparente.
 - Con qué se construye. SPEC 04 dejó abierto si necesita una librería de componentes.
 - Cómo se elige un atajo, cuáles se aceptan y qué pasa si otra app ya lo usa.
@@ -25,6 +26,19 @@ La especificación pide una ventana de ajustes e historial con pestañas, que se
 - Mide 720 × 560 px lógicos, con un mínimo de 600 × 440, y aparece centrada.
 - La pestaña inicial va en la dirección: `index.html?tab=history`. Si la ventana ya está abierta, `open` la enfoca y emite `settings:open-tab` con `{ "tab": "history" }`.
 - En `Quitting`, `open` no hace nada.
+
+**Qué la abre:**
+
+| Origen | Pestaña |
+| --- | --- |
+| Ajustes, en la bandeja | General |
+| Historial, en la bandeja | Historial |
+| Arranque con el atajo ocupado | General |
+| Segunda copia de dicta-me | La que esté abierta, o General |
+
+- Con el atajo ocupado, la píldora avisa y General dice «Otra app usa este atajo. Elige otro para poder dictar». Al elegir uno libre, el dictado arranca sin reiniciar la app.
+- General pide el motivo con `startup_notice`, el mismo comando que usa la píldora. Lo vuelve a pedir después de cada cambio y con cada `app:notice`. Los demás motivos, como la falta del modelo, siguen solo en la píldora y en la bandeja: en esta ventana no se pueden arreglar todavía.
+- La segunda copia sigue mostrando «dicta-me ya está abierto» en la píldora. Abrir también la ventana completa el ADR 0020: quien abre la app dos veces suele estar buscando dónde configurarla.
 
 **Una sola página para las dos ventanas:**
 
@@ -75,6 +89,7 @@ Se descartan:
 - Definir la ventana oculta en `tauri.conf.json`, como la píldora. Sería otro proceso de WebView2 en memoria aunque nadie abra los ajustes.
 - Una segunda página de Vite. Cambia la compilación, y las dos ventanas comparten casi todo.
 - Fluent UI React o Radix. Son dependencias grandes, o varias, para cuatro pestañas con pocos controles.
+- Probar otros atajos hasta encontrar uno libre al arrancar. La persona no sabría cuál usar.
 - Agregar la entrada del evento a la lista sin volver a leer. Habría que repetir en la interfaz el límite de 20 entradas.
 - Casillas para los modificadores y una lista de teclas. Son más lentas de usar.
 - Leer la lista de micrófonos cada pocos segundos, o escuchar los cambios de Windows. Es más trabajo para algo que ocurre pocas veces.
@@ -83,6 +98,7 @@ Se descartan:
 
 ## Consecuencias
 
+- Si el atajo está ocupado al arrancar, la ventana toma el foco. Solo pasa cuando no se puede dictar y la persona acaba de abrir la app.
 - Windows y WebView2 se quedan con algunas combinaciones, como Win+L, y la captura no las recibe.
 - En un teclado en español, `Ctrl+Alt` equivale a AltGr: un atajo como `Ctrl+Alt+Q` impide escribir `@`.
 - Abrir la ventana tarda lo que tarda WebView2 en cargar la página, unas décimas de segundo.

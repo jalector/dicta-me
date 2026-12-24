@@ -50,8 +50,8 @@ pub fn emit_notice(app: &AppHandle, notice: Notice) {
 
 /// Aviso del arranque fallido, o `null` si el dictado arrancó o sigue arrancando.
 ///
-/// La píldora lo pide al cargar, porque el evento puede salir antes de que ella
-/// escuche.
+/// La píldora y la pestaña General lo piden al cargar, porque el evento puede salir
+/// antes de que ellas escuchen.
 #[tauri::command]
 pub fn startup_notice(app: AppHandle) -> Option<Notice> {
     match app.state::<AppState>().status() {

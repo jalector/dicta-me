@@ -1,8 +1,8 @@
 // Comandos de Tauri de la ventana de ajustes y tipos de sus respuestas. Repiten a
-// mano el contrato de `history.rs` y `settings.rs`, en `apps/desktop/src-tauri/src`
+// mano el contrato de `history.rs`, `notices.rs` y `settings.rs`, en `apps/desktop/src-tauri/src`
 // (ADR 0022 y ADR 0023).
 import { invoke } from "@tauri-apps/api/core";
-import type { HistoryPayload } from "./events";
+import type { HistoryPayload, NoticeName } from "./events";
 
 export type DictationMode = "hold" | "toggle";
 
@@ -62,6 +62,11 @@ export function setDictionary(
 /** Nombres de los micrófonos conectados, sin repetir. */
 export function listMicrophones(): Promise<string[]> {
   return invoke<string[]>("list_microphones");
+}
+
+/** Por qué no hay dictado, o `null` si funciona o todavía arranca. */
+export function startupNotice(): Promise<NoticeName | null> {
+  return invoke<NoticeName | null>("startup_notice");
 }
 
 /** Los últimos 20 textos dictados, el más reciente primero (RF-09). */

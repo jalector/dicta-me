@@ -1,12 +1,16 @@
+import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingsPayload } from "../../ipc/commands";
+import { APP_NOTICE, type NoticeName } from "../../ipc/events";
 import { WAITING_MS } from "../../viewmodels/useSettings";
 import { SettingsWindow } from "./SettingsWindow";
 
 /** Ajustes en el disco. */
 let saved: SettingsPayload;
+/** Lo que responde `startup_notice`: `null` si hay dictado. */
+let notice: NoticeName | null;
 /** Llamadas a los comandos `set_*`, en orden. */
 let changes: [string, unknown][];
 /** Error con el que falla el siguiente cambio. */
@@ -23,6 +27,7 @@ beforeEach(() => {
     microphone: null,
     dictionary: [],
   };
+  notice = null;
   changes = [];
   failure = null;
   release = null;
@@ -31,6 +36,9 @@ beforeEach(() => {
     async (cmd, payload) => {
       if (cmd === "get_settings") {
         return saved;
+      }
+      if (cmd === "startup_notice") {
+        return notice;
       }
       if (cmd === "list_microphones") {
         return [];
@@ -84,6 +92,15 @@ function hotkeyText() {
 function startCapture() {
   button("Cambiar").focus();
   fireEvent.click(button("Cambiar"));
+}
+
+/** Captura una tecla sola, como F9, y deja aplicar el cambio. */
+async function captureKey(code: string) {
+  startCapture();
+  fireEvent.keyDown(button("Cancelar"), { code });
+  await settle(() => {
+    fireEvent.keyUp(button("Cancelar"), { code });
+  });
 }
 
 const CTRL_SHIFT = { ctrlKey: true, shiftKey: true };
@@ -168,11 +185,7 @@ describe("GeneralTab", () => {
 
     for (const [error, message] of rows) {
       failure = error;
-      startCapture();
-      fireEvent.keyDown(button("Cancelar"), { code: "KeyD" });
-      await settle(() => {
-        fireEvent.keyUp(button("Cancelar"), { code: "KeyD" });
-      });
+      await captureKey("KeyD");
 
       expect(screen.getByRole("alert")).toHaveTextContent(message);
       expect(hotkeyText()).toBe("Ctrl+Alt+Espacio");
@@ -180,13 +193,48 @@ describe("GeneralTab", () => {
 
     // Un cambio que sí funciona quita el error.
     failure = null;
-    startCapture();
-    fireEvent.keyDown(button("Cancelar"), { code: "F9" });
-    await settle(() => {
-      fireEvent.keyUp(button("Cancelar"), { code: "F9" });
-    });
+    await captureKey("F9");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(hotkeyText()).toBe("F9");
+  });
+
+  it("rf07_general_tab_explains_busy_hotkey", async () => {
+    const message = "Otra app usa este atajo. Elige otro para poder dictar";
+    notice = "hotkeyUnavailable";
+    await renderGeneral();
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+
+    // Cambiar otro ajuste no libera el atajo.
+    await settle(() => {
+      fireEvent.click(screen.getByLabelText("Pulsar para empezar y terminar"));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+
+    // El error de un intento ocupa su lugar: nunca hay dos mensajes.
+    failure = "hotkeyTaken";
+    await captureKey("F8");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Otra app ya usa ese atajo. Elige otro",
+    );
+
+    // Con un atajo libre el dictado arranca, y el motivo se va.
+    failure = null;
+    notice = null;
+    await captureKey("F9");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("rf07_general_tab_only_explains_the_hotkey", async () => {
+    notice = "modelMissing";
+    await renderGeneral();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // La ventana ya estaba abierta cuando falló el atajo.
+    notice = "hotkeyUnavailable";
+    await act(async () => {
+      await emit(APP_NOTICE, { notice });
+    });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
   it("rf07_shows_saved_value_when_dictation_does_not_start", async () => {
