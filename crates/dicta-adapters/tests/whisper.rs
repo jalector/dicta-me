@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use dicta_adapters::models::{VAD_MODEL_FILE, default_data_dir, model_file, models_dir};
+use dicta_adapters::models::{VAD_MODEL, default_data_dir, models_dir, voice_model};
 use dicta_adapters::whisper::{
     Segment, WhisperConfig, WhisperTranscriber, default_threads, keep_confident,
 };
@@ -108,8 +108,8 @@ fn read_fixture() -> AudioBuffer {
 fn rf03_transcribes_spanish_fixture() {
     let models = models_dir(&default_data_dir().expect("carpeta de datos"));
     let transcriber = WhisperTranscriber::new(WhisperConfig {
-        model: models.join(model_file(ModelChoice::Fast)),
-        vad_model: models.join(VAD_MODEL_FILE),
+        model: models.join(voice_model(ModelChoice::Fast).name),
+        vad_model: models.join(VAD_MODEL.name),
         threads: default_threads(),
     })
     .expect("modelo cargado");

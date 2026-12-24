@@ -104,7 +104,7 @@ dicta-me vive en la bandeja del sistema y solo aparece mientras se dicta. No hay
 4. El texto se pega en el cursor y la píldora muestra "Listo" durante un segundo antes de ocultarse.
 5. Si algo falla (sin micrófono, nada reconocido, pegado fallido), la píldora muestra el error en rojo durante 4 segundos y el texto queda en el historial. Un dictado nuevo reemplaza el error de inmediato (ADR 0019).
 
-Si el dictado no puede arrancar (falta el modelo, el atajo está ocupado u otro fallo), la píldora también aparece al abrir la app: muestra el motivo en rojo durante 4 segundos y el icono de la bandeja queda gris con ese motivo (ADR 0019).
+Si el dictado no puede arrancar (el atajo está ocupado u otro fallo), la píldora también aparece al abrir la app: muestra el motivo en rojo durante 4 segundos y el icono de la bandeja queda gris con ese motivo (ADR 0019). Si lo que falta es el modelo, se abre el primer arranque en lugar de ese aviso (ADR 0025).
 
 **Primer arranque:**
 
@@ -112,13 +112,18 @@ Si el dictado no puede arrancar (falta el modelo, el atajo está ocupado u otro 
 2. Prueba de micrófono con medidor de volumen.
 3. Dictado de prueba guiado en un cuadro de texto dentro de la app.
 
+- Aparece siempre que falta el modelo: porque no se ha descargado, está incompleto o está dañado.
+- La descarga avanza durante los pasos 2 y 3, que se pueden saltar. Si se corta, Reintentar sigue desde donde quedó (ADR 0024).
+- Se puede cerrar en cualquier momento. La descarga sigue en segundo plano, la bandeja muestra el porcentaje y la píldora avisa cuando el modelo está listo (ADR 0025).
+
 **Superficies de la interfaz:**
 
 | Superficie | Qué muestra | Cuándo aparece |
 | --- | --- | --- |
 | Píldora flotante | Estado del dictado y nivel de audio, o un aviso de la app | Mientras se dicta, o unos segundos con un aviso |
 | Menú de la bandeja | Pausar, historial, ajustes, salir | Clic en el icono |
-| Ventana de ajustes e historial | Pestañas: General (atajo, modo), Audio (micrófono), Diccionario, Historial y, desde SPEC 06, Modelo | Desde el menú, al abrir dicta-me por segunda vez, o al arrancar con el atajo ocupado |
+| Ventana de primer arranque | Los tres pasos y el avance de la descarga | Al quedarse sin dictado porque falta el modelo, o al abrir dicta-me por segunda vez mientras falte |
+| Ventana de ajustes e historial | Pestañas: General (atajo, modo), Audio (micrófono), Modelo (rápido o preciso, y su descarga), Diccionario e Historial | Desde el menú, al abrir dicta-me por segunda vez, o si el atajo está ocupado al arrancar o al terminar la descarga |
 
 ---
 
@@ -133,10 +138,11 @@ flowchart TB
   subgraph UI["Interfaz: Tauri 2 + React (MVVM)"]
     Pildora["Píldora flotante"]
     Ajustes["Ajustes e historial"]
+    Bienvenida["Primer arranque"]
     VM["ViewModels (hooks de React)"]
   end
   Bandeja["Menú de la bandeja (src-tauri)"]
-  Comandos["Comandos de ajustes e historial (src-tauri)"]
+  Comandos["Comandos de ajustes, historial, modelos y prueba de micrófono (src-tauri)"]
   subgraph Core["Núcleo: crate dicta-core en Rust, sin dependencias de plataforma"]
     Session["DictationSession + máquina de estados"]
     PAudio["AudioSource"]
@@ -153,12 +159,17 @@ flowchart TB
     AHot["tauri-plugin-global-shortcut"]
     ARepo["Archivos JSON en la carpeta de datos"]
     AObs["Emisor de eventos de Tauri (src-tauri)"]
+    ADesc["ureq + SHA-256: descarga de modelos"]
   end
   Pildora --> VM
   Ajustes --> VM
+  Bienvenida --> VM
   VM -- "comandos de Tauri" --> Comandos
   Comandos -- "leer y guardar" --> PRepo
   Comandos -- "reiniciar" --> Session
+  Comandos -- "descargar" --> ADesc
+  Comandos -- "probar el micrófono" --> AAudio
+  Comandos -- "avance de la descarga (evento model:download)" --> VM
   Bandeja -- "pausar, activar y salir" --> Session
   Bandeja -- "abrir la ventana" --> Ajustes
   Session --> PAudio
@@ -175,7 +186,7 @@ flowchart TB
   AObs -. implementa .-> PObs
   AObs -- "eventos de Tauri" --> VM
   AObs -- "estado de la app" --> Bandeja
-  AAudio -- "nivel de audio (evento audio:level)" --> VM
+  AAudio -- "nivel de audio (eventos audio:level y microphone:level)" --> VM
 ```
 
 `main.rs` (en `src-tauri`) crea cada adaptador y lo inyecta en el núcleo. Las pruebas del núcleo usan adaptadores falsos.
@@ -184,9 +195,11 @@ La bandeja vive en `src-tauri`, no en React: llama directo a la sesión para pau
 
 Los comandos de ajustes también viven en `src-tauri`. Cada uno guarda un cambio y reinicia la sesión para aplicarlo, sin volver a cargar el modelo. Si hay un dictado en curso, espera a que termine (ADR 0022). La lista de micrófonos y el botón Copiar del historial usan los adaptadores sin pasar por la sesión, que no los necesita (ADR 0023).
 
-El nivel de audio de la onda no pasa por el núcleo: el adaptador de micrófono lo entrega a un callback, y `src-tauri` lo emite como el evento `audio:level`. Es un número de 0 a 1; el audio nunca sale del adaptador (ADR 0018).
+La descarga de modelos vive en `dicta-adapters`, sin un puerto del núcleo: la sesión no descarga nada. Es la única llamada de red de la app, y `deny.toml` solo deja entrar el cliente HTTP por ese crate. `src-tauri` la corre en su propio hilo, emite el avance como `model:download` y, al terminar, cambia de modelo con el mismo reinicio que los demás ajustes (ADR 0024).
 
-Si el dictado no puede arrancar, `src-tauri` emite el evento `app:notice` y la píldora muestra el motivo. Como el evento puede salir antes de que la ventana cargue, la píldora también pide el comando `startup_notice` al cargar (ADR 0019). Si el motivo es que otra app usa el atajo, además se abre la ventana de ajustes para elegir otro (ADR 0023).
+El nivel de audio de la onda no pasa por el núcleo: el adaptador de micrófono lo entrega a un callback, y `src-tauri` lo emite como el evento `audio:level`. Es un número de 0 a 1; el audio nunca sale del adaptador (ADR 0018). La prueba de micrófono del primer arranque mide el nivel igual, pero descarta el audio y usa otro evento, `microphone:level`, para no mover la píldora (ADR 0025).
+
+Si el dictado no puede arrancar, `src-tauri` emite el evento `app:notice` y la píldora muestra el motivo. Si falta el modelo no hay aviso: se abre la ventana de primer arranque (ADR 0025). Como el evento puede salir antes de que la ventana cargue, la píldora también pide el comando `startup_notice` al cargar (ADR 0019). Si el motivo es que otra app usa el atajo, además se abre la ventana de ajustes para elegir otro (ADR 0023).
 
 `dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016).
 
@@ -289,12 +302,12 @@ dicta-me/
   deny.toml              # reglas de cargo-deny (dicta-core sin crates de plataforma)
   crates/
     dicta-core/          # dominio, puertos (traits), DictationSession; sin crates de plataforma
-    dicta-adapters/      # cpal, whisper-rs, arboard, enigo, archivos JSON
+    dicta-adapters/      # cpal, whisper-rs, arboard, enigo, archivos JSON, descarga de modelos
     dicta-cli/           # CLI de medición: bench y dictate (puerta de latencia, RNF-01)
   apps/
     desktop/             # una sola app de Tauri para Windows y macOS
       src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri; bandeja del sistema
-      src/               # React + TypeScript: píldora, ajustes, historial
+      src/               # React + TypeScript: píldora, ajustes, historial, primer arranque
   docs/
     especificacion.md    # este documento
     adr/                 # decisiones de arquitectura
@@ -318,6 +331,7 @@ El núcleo va en Rust y la interfaz en Tauri 2 con React. Todo compila hoy para 
 | Atajo global | [tauri-plugin-global-shortcut](https://v2.tauri.app/plugin/global-shortcut/) | Plugin oficial de Tauri; distingue presionar y soltar, y funciona en Windows y macOS. |
 | Inserción de texto | Portapapeles con arboard + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. arboard es la librería que usa el plugin de portapapeles de Tauri, y deja pegar sin Tauri (ADR 0014). Teclear con enigo queda como método alterno. |
 | Ajustes e historial | serde + archivos JSON en la carpeta de datos de la app | No necesita base de datos. |
+| Descarga de modelos | [ureq](https://docs.rs/crate/ureq/latest) con el TLS del sistema + sha2 | Cliente HTTP bloqueante y pequeño, como los demás hilos de la app. Retoma descargas cortadas, y el SHA-256 comprueba cada archivo (ADR 0024). |
 | Pruebas | cargo test, Vitest, WebdriverIO + tauri-driver | Cubren el núcleo, la interfaz y el flujo de extremo a extremo. |
 | Calidad | clippy, rustfmt, cargo-deny, ESLint, Prettier, TypeScript estricto | Reglas que se ejecutan antes de cada pull request. |
 | Empaquetado | Bundler de Tauri (NSIS en Windows, .dmg en macOS) + firma de código | Instaladores sin dependencias extra; en macOS además se notariza con Apple. |
@@ -391,7 +405,7 @@ M4 se desarrolla en tres specs de `specs/`:
 | --- | --- | --- |
 | SPEC 04 | Píldora flotante, menú de la bandeja e instancia única | RF-05, RF-06 |
 | SPEC 05 | Ventana de ajustes, historial, diccionario y modo alternar | RF-07 (sin el modelo), RF-09, RF-10, RF-11 |
-| SPEC 06 | Descarga de modelos, pestaña Modelo y primer arranque | RF-07 (modelo), RF-08 |
+| SPEC 06 | Descarga de modelos, pestaña Modelo y primer arranque, con prueba de micrófono y dictado de prueba | RF-07 (modelo), RF-08 |
 
 Si al terminar M3 la latencia supera 3 s, se optimiza la configuración de whisper.cpp (hilos, VAD, cuantización) hasta cumplir RNF-01 antes de empezar M4.
 

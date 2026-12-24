@@ -49,13 +49,36 @@ pub fn set_pill_visible(app: AppHandle, visible: bool) {
         return;
     };
     let result = if visible {
-        place_on_primary_monitor(&window).and_then(|()| window.show())
+        place_on_primary_monitor(&window).and_then(|()| set_shown(&window, true))
     } else {
-        window.hide()
+        set_shown(&window, false)
     };
     if let Err(e) = result {
         eprintln!("dicta-me: no se pudo mostrar u ocultar la píldora. {e}");
     }
+}
+
+/// Muestra u oculta la ventana sin activarla.
+///
+/// `WebviewWindow::show` usa `SW_SHOW`, que activa la ventana si dicta-me es la app del
+/// frente, aunque no admita el foco. Al dictar en una ventana propia, como la del primer
+/// arranque, Ctrl+V llegaría a la píldora (ADR 0025).
+#[cfg(windows)]
+fn set_shown(window: &WebviewWindow, shown: bool) -> tauri::Result<()> {
+    use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNA, ShowWindow};
+
+    let hwnd = window.hwnd()?;
+    // También oculta por aquí: Tauri no sabe que la ventana se ve, y `hide` no haría nada.
+    let command = if shown { SW_SHOWNA } else { SW_HIDE };
+    // SAFETY: `hwnd` es de una ventana viva, y el comando corre en el hilo principal, que
+    // es su dueño. El resultado solo dice si antes se veía.
+    let _ = unsafe { ShowWindow(hwnd, command) };
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn set_shown(window: &WebviewWindow, shown: bool) -> tauri::Result<()> {
+    if shown { window.show() } else { window.hide() }
 }
 
 fn place_on_primary_monitor(window: &WebviewWindow) -> tauri::Result<()> {

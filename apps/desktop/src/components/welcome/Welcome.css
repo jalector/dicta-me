@@ -1,0 +1,108 @@
+/*
+ * Ventana de primer arranque (RF-08). Los colores y los controles son los de la ventana
+ * de ajustes, en `Settings.css` (ADR 0025).
+ */
+
+/* La barra de la descarga queda fija abajo y solo se desplaza el contenido. */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 24px;
+}
+
+.welcome-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  /* Deja sitio al borde del foco, que el desplazamiento recortaría. */
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.welcome-step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Aquí la separación la pone el paso. */
+.welcome-step .settings-group {
+  margin: 0;
+}
+
+.welcome-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* Recibe el foco al cambiar de paso, pero no es un control. */
+.welcome .welcome-title:focus-visible {
+  outline: none;
+}
+
+/* Abajo a la derecha, en el mismo lugar en todos los pasos. */
+.welcome-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.welcome-primary {
+  border-color: transparent;
+  background: var(--settings-accent);
+  color: var(--settings-background);
+}
+
+.welcome-primary:hover:not(:disabled) {
+  background: var(--settings-accent);
+  opacity: 90%;
+}
+
+.welcome-primary:disabled {
+  opacity: 60%;
+}
+
+.model-radio {
+  flex: none;
+  margin: 0;
+  accent-color: var(--settings-accent);
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meter-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--settings-border);
+}
+
+/* Llega un nivel cada 50 ms: la transición los une. */
+.meter-level {
+  height: 100%;
+  background: var(--settings-accent);
+  transform-origin: left;
+  transition: transform 50ms linear;
+}
+
+.welcome-status {
+  margin: 0;
+}
+
+.welcome-box {
+  box-sizing: border-box;
+  flex: none;
+  width: 100%;
+  resize: none;
+}

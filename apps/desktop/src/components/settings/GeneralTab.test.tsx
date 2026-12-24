@@ -3,7 +3,11 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingsPayload } from "../../ipc/commands";
-import { APP_NOTICE, type NoticeName } from "../../ipc/events";
+import {
+  APP_NOTICE,
+  SETTINGS_CHANGED,
+  type NoticeName,
+} from "../../ipc/events";
 import { WAITING_MS } from "../../viewmodels/useSettings";
 import { SettingsWindow } from "./SettingsWindow";
 
@@ -25,6 +29,7 @@ beforeEach(() => {
     hotkey: "Ctrl+Alt+Space",
     mode: "hold",
     microphone: null,
+    model: "fast",
     dictionary: [],
   };
   notice = null;
@@ -225,7 +230,7 @@ describe("GeneralTab", () => {
   });
 
   it("rf07_general_tab_only_explains_the_hotkey", async () => {
-    notice = "modelMissing";
+    notice = "startFailed";
     await renderGeneral();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
@@ -316,6 +321,40 @@ describe("GeneralTab", () => {
 
     await settle(() => release?.());
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("rf07_reloads_settings_when_they_change_elsewhere", async () => {
+    await renderGeneral();
+    expect(hotkeyText()).toBe("Ctrl+Alt+Espacio");
+
+    // Otra ventana, o la descarga de un modelo, guardó un cambio.
+    saved = { ...saved, hotkey: "F9" };
+    await settle(() => {
+      void emit(SETTINGS_CHANGED);
+    });
+
+    expect(hotkeyText()).toBe("F9");
+    expect(changes).toEqual([]);
+  });
+
+  it("rf07_a_reload_does_not_undo_a_change_in_progress", async () => {
+    await renderGeneral();
+    holdChanges = true;
+    const toggle = screen.getByLabelText("Pulsar para empezar y terminar");
+    await settle(() => {
+      fireEvent.click(toggle);
+    });
+
+    // En el disco todavía está el modo anterior.
+    saved = { ...saved, hotkey: "F9" };
+    await settle(() => {
+      void emit(SETTINGS_CHANGED);
+    });
+    expect(toggle).toBeChecked();
+
+    await settle(() => release?.());
+    expect(toggle).toBeChecked();
+    expect(hotkeyText()).toBe("F9");
   });
 
   it("rf07_tabs_work_with_the_keyboard", async () => {

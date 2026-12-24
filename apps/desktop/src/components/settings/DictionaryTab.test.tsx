@@ -16,6 +16,7 @@ beforeEach(() => {
     hotkey: "Ctrl+Alt+Space",
     mode: "hold",
     microphone: null,
+    model: "fast",
     dictionary: [
       { from: "punto y aparte", to: "\n" },
       { from: "dicta mi", to: "dicta-me" },

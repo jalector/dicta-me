@@ -1,10 +1,11 @@
 /*
  * Ventana de ajustes e historial (RF-07, RF-09, RF-11). Sigue el tema claro u oscuro del
- * sistema, con los colores de la píldora. La píldora también carga esta hoja: los
- * estilos globales solo aplican a la ventana `settings` (ADR 0023).
+ * sistema, con los colores de la píldora. El primer arranque usa los mismos controles
+ * (RF-08). La píldora también carga esta hoja: los estilos globales solo aplican a las
+ * ventanas `settings` y `welcome` (ADR 0023 y ADR 0025).
  */
 
-:root[data-window="settings"] {
+:root:is([data-window="settings"], [data-window="welcome"]) {
   --settings-background: #f3f3f3;
   --settings-card: #ffffff;
   --settings-text: #1a1a1a;
@@ -22,7 +23,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-window="settings"] {
+  :root:is([data-window="settings"], [data-window="welcome"]) {
     --settings-background: #202020;
     --settings-card: #2c2c2c;
     --settings-text: #ffffff;
@@ -34,9 +35,9 @@
   }
 }
 
-:root[data-window="settings"],
-:root[data-window="settings"] body,
-:root[data-window="settings"] #root {
+:root:is([data-window="settings"], [data-window="welcome"]),
+:root:is([data-window="settings"], [data-window="welcome"]) body,
+:root:is([data-window="settings"], [data-window="welcome"]) #root {
   height: 100%;
   margin: 0;
 }
@@ -82,7 +83,8 @@
   overflow-y: auto;
 }
 
-.settings :focus-visible {
+.settings :focus-visible,
+.welcome :focus-visible {
   outline: 2px solid var(--settings-accent);
   outline-offset: 1px;
 }
@@ -224,6 +226,49 @@
 
 .settings-list .settings-group {
   margin: 0;
+}
+
+.model {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Los demás botones van en un `fieldset`, que ya se atenúa completo. */
+.model .settings-button:disabled,
+.download .settings-button:disabled {
+  opacity: 60%;
+}
+
+.model-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.model-name {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.model-size {
+  margin: 0;
+}
+
+.download {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.download-progress {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--settings-accent);
 }
 
 .dictionary-form {

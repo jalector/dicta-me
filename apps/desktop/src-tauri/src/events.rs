@@ -25,7 +25,7 @@ pub const HISTORY_ADDED: &str = "session:history-added";
 /// Nivel del micrófono, 20 veces por segundo mientras graba. Payload: [`LevelPayload`].
 pub const AUDIO_LEVEL: &str = "audio:level";
 
-/// Payload de [`AUDIO_LEVEL`]: el nivel de 0.0 a 1.0. Nunca lleva audio (RNF-03).
+/// Payload de los eventos de nivel: el nivel de 0.0 a 1.0. Nunca lleva audio (RNF-03).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct LevelPayload {
     pub level: f32,
@@ -37,14 +37,15 @@ impl From<f32> for LevelPayload {
     }
 }
 
-/// Callback de nivel para `CpalAudioSource::with_level`: emite [`AUDIO_LEVEL`] a
-/// todas las ventanas.
+/// Callback de nivel para el micrófono: emite `event` a todas las ventanas, con
+/// [`LevelPayload`]. Es [`AUDIO_LEVEL`] al dictar, y otro evento en la prueba de
+/// micrófono.
 ///
 /// Corre en el hilo de audio de cpal, y `emit` solo encola el evento. No escribe en
 /// la consola, ni siquiera en modo dev: serían 20 líneas por segundo.
-pub fn level_emitter(app: AppHandle) -> LevelCallback {
+pub fn level_emitter(app: AppHandle, event: &'static str) -> LevelCallback {
     Arc::new(move |level| {
-        let _ = app.emit(AUDIO_LEVEL, LevelPayload::from(level));
+        let _ = app.emit(event, LevelPayload::from(level));
     })
 }
 

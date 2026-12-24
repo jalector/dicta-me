@@ -1,15 +1,15 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { startupNotice } from "../ipc/commands";
-import { APP_NOTICE } from "../ipc/events";
+import { APP_NOTICE, type NoticeName } from "../ipc/events";
 
 /**
- * Indica si no hay dictado porque otra app usa el atajo. Lo vuelve a preguntar cuando
- * termina un cambio (`applying`) y con cada aviso de la app: el atajo pudo fallar con
- * la ventana ya abierta.
+ * Motivo por el que no hay dictado, o `null` si funciona o si solo falta el modelo. Lo
+ * vuelve a preguntar cuando termina un cambio (`applying`) y con cada aviso de la app:
+ * el atajo pudo fallar con la ventana ya abierta.
  */
-export function useBusyHotkey(applying: boolean): boolean {
-  const [busy, setBusy] = useState(false);
+export function useStartupNotice(applying: boolean): NoticeName | null {
+  const [notice, setNotice] = useState<NoticeName | null>(null);
 
   useEffect(() => {
     if (applying) {
@@ -18,9 +18,9 @@ export function useBusyHotkey(applying: boolean): boolean {
     let active = true;
     const load = () => {
       startupNotice()
-        .then((notice) => {
+        .then((current) => {
           if (active) {
-            setBusy(notice === "hotkeyUnavailable");
+            setNotice(current);
           }
         })
         .catch(() => {
@@ -42,5 +42,5 @@ export function useBusyHotkey(applying: boolean): boolean {
     };
   }, [applying]);
 
-  return busy;
+  return notice;
 }

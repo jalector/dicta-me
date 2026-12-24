@@ -17,3 +17,10 @@ tauri-plugin-single-instance = "2.5.5"
 dicta-adapters = { path = "../../../crates/dicta-adapters" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+
+[target.'cfg(windows)'.dependencies]
+# La misma versión que usa Tauri: `WebviewWindow::hwnd` devuelve su `HWND`.
+windows = { version = "0.62", features = ["Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

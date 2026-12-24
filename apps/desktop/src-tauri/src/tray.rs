@@ -13,6 +13,7 @@ use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, Wry};
 
+use crate::downloads::Downloads;
 use crate::settings_window::{self, SettingsTab};
 use crate::state::{AppState, AppStatus, StartFailure};
 
@@ -23,10 +24,10 @@ const SETTINGS_ID: &str = "settings";
 const QUIT_ID: &str = "quit";
 
 /// Lo que muestra la bandeja en cada `AppStatus`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrayView {
     /// Texto al pasar el ratón.
-    pub tooltip: &'static str,
+    pub tooltip: String,
     /// Pausar o Activar.
     pub toggle_label: &'static str,
     pub toggle_enabled: bool,
@@ -35,8 +36,9 @@ pub struct TrayView {
     pub gray_icon: bool,
 }
 
-/// Vista de la bandeja para `status`.
-pub fn tray_view(status: AppStatus) -> TrayView {
+/// Vista de la bandeja para `status`. `download` es el porcentaje de la descarga en
+/// curso.
+pub fn tray_view(status: AppStatus, download: Option<u8>) -> TrayView {
     let (tooltip, toggle_label, toggle_enabled, gray_icon) = match status {
         AppStatus::Starting => ("dicta-me: iniciando…", "Pausar", false, true),
         AppStatus::Ready => ("dicta-me: listo para dictar", "Pausar", true, false),
@@ -61,6 +63,16 @@ pub fn tray_view(status: AppStatus) -> TrayView {
             true,
         ),
         AppStatus::Quitting => ("dicta-me: cerrando…", "Pausar", false, false),
+    };
+    // Los demás estados duran poco o dicen algo más importante que la descarga.
+    let tooltip = match (status, download) {
+        (AppStatus::Unavailable(StartFailure::ModelMissing), Some(percent)) => {
+            format!("dicta-me: descargando el modelo ({percent} %)")
+        }
+        (AppStatus::Ready, Some(percent)) => {
+            format!("{tooltip}. Descargando un modelo ({percent} %)")
+        }
+        _ => tooltip.to_owned(),
     };
     TrayView {
         tooltip,
@@ -107,7 +119,7 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         .clone()
         .to_owned();
     let gray = Image::new_owned(to_gray(color.rgba()), color.width(), color.height());
-    let view = tray_view(app.state::<AppState>().status());
+    let view = current_view(app);
 
     let toggle = MenuItem::with_id(
         app,
@@ -173,12 +185,19 @@ pub fn refresh(app: &AppHandle) {
     }
 }
 
+fn current_view(app: &AppHandle) -> TrayView {
+    tray_view(
+        app.state::<AppState>().status(),
+        app.state::<Downloads>().percent(),
+    )
+}
+
 /// Aplica la vista del estado actual. Corre en el hilo principal.
 fn show(app: &AppHandle) -> tauri::Result<()> {
     let Some(tray) = app.try_state::<Tray>() else {
         return Ok(());
     };
-    let view = tray_view(app.state::<AppState>().status());
+    let view = current_view(app);
     let icon = if view.gray_icon {
         &tray.gray
     } else {
@@ -261,14 +280,14 @@ mod tests {
     use super::*;
 
     fn view(
-        tooltip: &'static str,
+        tooltip: &str,
         toggle_label: &'static str,
         toggle_enabled: bool,
         actions_enabled: bool,
         gray_icon: bool,
     ) -> TrayView {
         TrayView {
-            tooltip,
+            tooltip: tooltip.to_owned(),
             toggle_label,
             toggle_enabled,
             actions_enabled,
@@ -332,7 +351,26 @@ mod tests {
         ];
 
         for (status, expected) in rows {
-            assert_eq!(tray_view(status), expected, "{status:?}");
+            assert_eq!(tray_view(status, None), expected, "{status:?}");
+
+            // Con una descarga en curso solo cambia el texto, y solo en dos estados.
+            let tooltip = match status {
+                AppStatus::Unavailable(StartFailure::ModelMissing) => {
+                    "dicta-me: descargando el modelo (42 %)".to_owned()
+                }
+                AppStatus::Ready => {
+                    "dicta-me: listo para dictar. Descargando un modelo (42 %)".to_owned()
+                }
+                _ => expected.tooltip.clone(),
+            };
+            assert_eq!(
+                tray_view(status, Some(42)),
+                TrayView {
+                    tooltip,
+                    ..expected
+                },
+                "{status:?}"
+            );
         }
     }
 

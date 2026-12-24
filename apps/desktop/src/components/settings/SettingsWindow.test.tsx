@@ -14,6 +14,7 @@ beforeEach(() => {
             hotkey: "Ctrl+Alt+Space",
             mode: "hold",
             microphone: null,
+            model: "fast",
             dictionary: [],
           };
         case "recent_history":

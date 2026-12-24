@@ -117,7 +117,9 @@ La app transcribe con whisper.cpp, sin internet. Necesita dos archivos en la car
 | `ggml-small-q5_1.bin` | Modelo preciso (opcional) | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin | 190 085 487 | `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb` |
 | `ggml-silero-v6.2.0.bin` | Detección de voz (VAD Silero) | https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin | 885 098 | `2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987` |
 
-Por ahora se bajan a mano. La descarga en el primer arranque (RF-08) llega con SPEC 06, el último spec de M4. Sin el modelo, la app abre igual y la píldora avisa «Sin dictado: falta el modelo de voz».
+La app los descarga sola. Si faltan, al abrirla aparece la ventana de primer arranque: eliges el modelo, y mientras baja puedes probar el micrófono. Cada archivo se comprueba con su SHA-256. Si la descarga se corta, sigue desde donde quedó. El otro modelo se descarga después, en la pestaña Modelo de los ajustes.
+
+dicta-me solo usa internet para esas descargas. Para usar `dicta-cli` sin abrir la app, o en un equipo sin internet, copia los archivos a mano en esa carpeta:
 
 Windows (PowerShell):
 
@@ -143,12 +145,13 @@ Compara cada hash con la tabla. Si no coincide, borra el archivo y vuelve a baja
 
 ## Ajustes
 
-Abre la ventana con **Ajustes** o **Historial**, en el menú del icono de la bandeja. También se abre al iniciar dicta-me por segunda vez, y al arrancar si otra app ya usa el atajo.
+Abre la ventana con **Ajustes** o **Historial**, en el menú del icono de la bandeja. También se abre al iniciar dicta-me por segunda vez, y al arrancar si otra app ya usa el atajo. Si falta el modelo, en su lugar aparece el primer arranque.
 
 | Pestaña | Qué se puede hacer |
 | --- | --- |
 | General | Cambiar el atajo y elegir entre mantenerlo presionado o pulsarlo para empezar y terminar |
 | Audio | Elegir el micrófono |
+| Modelo | Elegir entre el rápido y el preciso, y descargar el que falte |
 | Diccionario | Agregar, editar y borrar reemplazos, por ejemplo «punto y aparte» por un salto de línea |
 | Historial | Ver y copiar los últimos 20 textos dictados |
 
@@ -156,7 +159,7 @@ Cada cambio se guarda y se aplica al instante, sin reiniciar la app. Si hay un d
 
 Un atajo lleva Ctrl, Alt o Win con otra tecla, o es una tecla F1 a F24. En un teclado en español, `Ctrl+Alt` equivale a AltGr: un atajo como `Ctrl+Alt+Q` o `Ctrl+Alt+2` impide escribir `@` mientras dicta-me está abierto.
 
-El modelo todavía se elige en `settings.json`, en la carpeta de datos, con `"model": "fast"` o `"model": "accurate"`. Su pestaña llega con SPEC 06.
+Mientras se descarga un modelo se sigue dictando con el actual. Al terminar, la app cambia sola al nuevo.
 
 ## Comandos
 

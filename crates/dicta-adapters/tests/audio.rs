@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use dicta_adapters::audio::{
-    CpalAudioSource, LEVEL_CEILING_DB, LEVEL_FLOOR_DB, LevelMeter, input_device_names,
-    level_from_rms, resample_to_16k, to_mono,
+    CpalAudioSource, LEVEL_CEILING_DB, LEVEL_FLOOR_DB, LevelMeter, LevelMonitor,
+    input_device_names, level_from_rms, resample_to_16k, to_mono,
 };
 use dicta_core::ports::AudioSource;
 
@@ -174,6 +174,35 @@ fn rf05_reports_levels_from_default_microphone() {
         "niveles: {reported:?}"
     );
     // Con el micrófono cerrado ya no llegan niveles.
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(levels.lock().expect("niveles").len(), reported.len());
+}
+
+#[test]
+#[ignore = "necesita un micrófono conectado"]
+fn rf02_level_monitor_reports_levels() {
+    let levels = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&levels);
+    let monitor = LevelMonitor::start(
+        None,
+        Arc::new(move |level: f32| sink.lock().expect("niveles").push(level)),
+    )
+    .expect("micrófono abierto");
+    std::thread::sleep(Duration::from_secs(1));
+    drop(monitor);
+    let reported = levels.lock().expect("niveles").clone();
+
+    // El stream tarda unos milisegundos en arrancar: se tolera un 10 %.
+    assert!(
+        (18..=22).contains(&reported.len()),
+        "niveles: {}",
+        reported.len()
+    );
+    assert!(
+        reported.iter().all(|level| (0.0..=1.0).contains(level)),
+        "niveles: {reported:?}"
+    );
+    // Soltarlo cierra el micrófono: ya no llegan niveles.
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(levels.lock().expect("niveles").len(), reported.len());
 }
