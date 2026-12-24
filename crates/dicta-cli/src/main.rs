@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use clap::{Args, Parser, Subcommand};
 use dicta_adapters::audio::CpalAudioSource;
 use dicta_adapters::clipboard::system_inserter;
-use dicta_adapters::models::{VAD_MODEL_FILE, default_data_dir, model_file, models_dir};
+use dicta_adapters::models::{VAD_MODEL, default_data_dir, models_dir, voice_model};
 use dicta_adapters::whisper::{WhisperConfig, WhisperTranscriber, default_threads};
 use dicta_cli::{
     ChannelObserver, DefaultSettings, FixedAudioSource, HotkeyTrigger, MemoryHistory, NoPaste,
@@ -124,11 +124,11 @@ fn start_session(
     };
     let model = match &models.model {
         Some(path) => path.clone(),
-        None => models_folder()?.join(model_file(ModelChoice::Fast)),
+        None => models_folder()?.join(voice_model(ModelChoice::Fast).name),
     };
     let vad_model = match &models.vad_model {
         Some(path) => path.clone(),
-        None => models_folder()?.join(VAD_MODEL_FILE),
+        None => models_folder()?.join(VAD_MODEL.name),
     };
     let threads = models.threads.unwrap_or_else(default_threads);
 

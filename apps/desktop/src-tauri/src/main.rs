@@ -24,7 +24,7 @@ use std::thread;
 
 use dicta_adapters::audio::CpalAudioSource;
 use dicta_adapters::clipboard::system_inserter;
-use dicta_adapters::models::{VAD_MODEL_FILE, model_file, models_dir};
+use dicta_adapters::models::{VAD_MODEL, models_dir, voice_model};
 use dicta_adapters::storage::{JsonHistoryRepository, JsonSettingsRepository};
 use dicta_adapters::whisper::{
     SharedTranscriber, WhisperConfig, WhisperTranscriber, default_threads,
@@ -227,8 +227,8 @@ fn load_model(
     }
     *loaded = None;
 
-    let model = models.join(model_file(choice));
-    let vad_model = models.join(VAD_MODEL_FILE);
+    let model = models.join(voice_model(choice).name);
+    let vad_model = models.join(VAD_MODEL.name);
     for path in [&model, &vad_model] {
         if !path.is_file() {
             return Err(StartError::MissingModel(path.clone()));

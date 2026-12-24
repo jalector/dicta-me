@@ -45,6 +45,8 @@ deny = [
   { crate = "enigo", wrappers = ["dicta-adapters"] },
   { crate = "arboard", wrappers = ["dicta-adapters"] },
   { crate = "whisper-rs", wrappers = ["dicta-adapters"] },
+  # La única llamada de red es la descarga de los modelos (RNF-04, ADR 0024).
+  { crate = "ureq", wrappers = ["dicta-adapters"] },
 ]
 
 [sources]
