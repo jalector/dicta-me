@@ -7,7 +7,7 @@
 
 use tauri::{AppHandle, Manager};
 
-use crate::state::{AppState, AppStatus, Runtime};
+use crate::state::{AppState, AppStatus, Runtime, StartFailure};
 use crate::tray;
 
 /// Qué hacer en cada `AppStatus` para poder soltar la sesión.
@@ -35,27 +35,37 @@ pub fn restart_step(status: AppStatus) -> RestartStep {
 /// Reinicia la sesión con los ajustes guardados y conserva la pausa. Espera a que
 /// termine un dictado en curso. No hace nada si la app se está cerrando.
 ///
+/// Devuelve el motivo si la app se queda sin dictado por uno distinto del que ya había.
+///
 /// Nunca corre en el hilo principal: puede esperar varios segundos. `runtime` es el
 /// contenido del candado, que quien llama conserva hasta terminar.
-// SPEC 05, paso 4: los comandos de ajustes la llaman.
-#[expect(dead_code)]
-pub fn restart(app: &AppHandle, runtime: &mut Runtime) {
+pub fn restart(app: &AppHandle, runtime: &mut Runtime) -> Option<StartFailure> {
     let state = app.state::<AppState>();
-    let was_paused = state.status() == AppStatus::Paused;
+    let previous = state.status();
 
     let settled = settle(&state, || {
         if let Some(session) = &runtime.session {
             session.pause();
         }
     });
-    if !settled || state.restarting().is_none() {
-        return;
+    if !settled {
+        return None;
     }
+    state.restarting()?;
     tray::refresh(app);
 
     // Soltarla quita el atajo anterior antes de registrar el nuevo.
     drop(runtime.session.take());
-    crate::launch(app, runtime, was_paused);
+    crate::launch(app, runtime, previous)
+}
+
+/// Motivo del fallo si `current` es un arranque fallido y `previous` no lo era por el
+/// mismo motivo. Sin esto, cada cambio de ajustes repetiría un aviso ya visto.
+pub fn new_failure(previous: AppStatus, current: AppStatus) -> Option<StartFailure> {
+    match current {
+        AppStatus::Unavailable(failure) if current != previous => Some(failure),
+        _ => None,
+    }
 }
 
 /// Espera hasta que se pueda soltar la sesión. Devuelve `false` si la app se cierra.
@@ -82,8 +92,6 @@ mod tests {
     use std::thread;
 
     use dicta_core::state::SessionState;
-
-    use crate::state::StartFailure;
 
     use super::*;
 
@@ -112,6 +120,23 @@ mod tests {
         for (status, expected) in rows {
             assert_eq!(restart_step(status), expected, "{status:?}");
         }
+    }
+
+    #[test]
+    fn rf07_only_a_new_failure_is_notified() {
+        let missing = AppStatus::Unavailable(StartFailure::ModelMissing);
+        let hotkey = AppStatus::Unavailable(StartFailure::Hotkey);
+
+        // El arranque de la app, o un dictado que funcionaba y dejó de funcionar.
+        for previous in [AppStatus::Starting, AppStatus::Ready, AppStatus::Paused] {
+            assert_eq!(new_failure(previous, hotkey), Some(StartFailure::Hotkey));
+        }
+        // Ya no había dictado, pero por otro motivo.
+        assert_eq!(new_failure(missing, hotkey), Some(StartFailure::Hotkey));
+        // El mismo motivo ya se avisó.
+        assert_eq!(new_failure(missing, missing), None);
+        // El dictado funciona.
+        assert_eq!(new_failure(hotkey, AppStatus::Ready), None);
     }
 
     #[test]

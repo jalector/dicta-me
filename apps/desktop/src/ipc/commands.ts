@@ -1,7 +1,43 @@
 // Comandos de Tauri de la ventana de ajustes y tipos de sus respuestas. Repiten a
-// mano el contrato de `apps/desktop/src-tauri/src/history.rs` (ADR 0023).
+// mano el contrato de `history.rs` y `settings.rs`, en `apps/desktop/src-tauri/src`
+// (ADR 0022 y ADR 0023).
 import { invoke } from "@tauri-apps/api/core";
 import type { HistoryPayload } from "./events";
+
+export type DictationMode = "hold" | "toggle";
+
+export interface Replacement {
+  from: string;
+  to: string;
+}
+
+export interface SettingsPayload {
+  /** Por ejemplo `"Ctrl+Alt+Space"`. */
+  hotkey: string;
+  mode: DictationMode;
+  /** `null`: micrófono predeterminado del sistema. */
+  microphone: string | null;
+  dictionary: Replacement[];
+}
+
+/** Con qué rechazan los comandos `set_*`. */
+export type SettingsError =
+  "hotkeyInvalid" | "hotkeyTaken" | "storage" | "startFailed";
+
+/** Ajustes guardados (RF-07). */
+export function getSettings(): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("get_settings");
+}
+
+/** Guarda y aplica el atajo. Espera a que termine un dictado en curso. */
+export function setHotkey(hotkey: string): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_hotkey", { hotkey });
+}
+
+/** Guarda y aplica el modo (RF-10). Espera a que termine un dictado en curso. */
+export function setMode(mode: DictationMode): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_mode", { mode });
+}
 
 /** Los últimos 20 textos dictados, el más reciente primero (RF-09). */
 export function recentHistory(): Promise<HistoryPayload[]> {

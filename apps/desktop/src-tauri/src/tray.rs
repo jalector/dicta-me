@@ -30,7 +30,7 @@ pub struct TrayView {
     /// Pausar o Activar.
     pub toggle_label: &'static str,
     pub toggle_enabled: bool,
-    /// Historial y Salir. Ajustes sigue desactivado hasta que exista su pestaña.
+    /// Historial, Ajustes y Salir.
     pub actions_enabled: bool,
     pub gray_icon: bool,
 }
@@ -92,6 +92,7 @@ struct Tray {
     icon: TrayIcon<Wry>,
     toggle: MenuItem<Wry>,
     history: MenuItem<Wry>,
+    settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
     color: Image<'static>,
     gray: Image<'static>,
@@ -122,7 +123,13 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         view.actions_enabled,
         None::<&str>,
     )?;
-    let settings = MenuItem::with_id(app, SETTINGS_ID, "Ajustes", false, None::<&str>)?;
+    let settings = MenuItem::with_id(
+        app,
+        SETTINGS_ID,
+        "Ajustes",
+        view.actions_enabled,
+        None::<&str>,
+    )?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, QUIT_ID, "Salir", view.actions_enabled, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &history, &settings, &separator, &quit])?;
@@ -141,6 +148,7 @@ pub fn create(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         icon,
         toggle,
         history,
+        settings,
         quit,
         color,
         gray,
@@ -181,6 +189,7 @@ fn show(app: &AppHandle) -> tauri::Result<()> {
     tray.toggle.set_text(view.toggle_label)?;
     tray.toggle.set_enabled(view.toggle_enabled)?;
     tray.history.set_enabled(view.actions_enabled)?;
+    tray.settings.set_enabled(view.actions_enabled)?;
     tray.quit.set_enabled(view.actions_enabled)
 }
 
@@ -188,6 +197,7 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         TOGGLE_ID => toggle_pause(app),
         HISTORY_ID => settings_window::open(app, Some(SettingsTab::History)),
+        SETTINGS_ID => settings_window::open(app, Some(SettingsTab::General)),
         QUIT_ID => quit(app),
         _ => {}
     }

@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-12-23
-- Requerimientos: RF-07, RF-09, RNF-05
+- Requerimientos: RF-07, RF-09, RF-10, RNF-05
 
 ## Contexto
 
@@ -10,6 +10,7 @@ La especificación pide una ventana de ajustes e historial con pestañas, que se
 
 - Cuándo se crea la ventana, ni cómo conviven sus estilos con los de la píldora, que es transparente.
 - Con qué se construye. SPEC 04 dejó abierto si necesita una librería de componentes.
+- Cómo se elige un atajo, cuáles se aceptan y qué pasa si otra app ya lo usa.
 - Cómo leen los datos y copian al portapapeles las pestañas. La interfaz nunca llama a librerías de sistema, y toda entrada y salida de la sesión pasa por un puerto del núcleo.
 
 ## Decisión
@@ -40,6 +41,18 @@ La especificación pide una ventana de ajustes e historial con pestañas, que se
 - El historial se vuelve a leer con cada `session:history-added`, que sale después de guardar la entrada. Así la lista siempre es la del archivo.
 - Los comandos no devuelven el detalle de un error: sale en stderr. Los textos en español los pone la interfaz, como en la píldora (ADR 0019). Si el historial no se puede leer, la pestaña dice «No se pudo leer el historial».
 
+- Hay un comando por ajuste (`set_hotkey`, `set_mode`…). Cada uno cambia un solo campo de los ajustes del disco, los guarda y reinicia la sesión (ADR 0022). Devuelven los ajustes ya aplicados, o el nombre de un error: `hotkeyInvalid`, `hotkeyTaken`, `storage` o `startFailed`.
+- Si los ajustes no se pueden leer, la ventana dice «No se pudieron leer los ajustes».
+
+**Elegir el atajo:**
+
+- La persona pulsa «Cambiar» y después la combinación. El atajo se envía al soltar la tecla principal: si se enviara al pulsarla, el atajo nuevo empezaría a grabar mientras sigue presionado.
+- Esc sola, el botón «Cancelar» o perder el foco cancelan la captura.
+- Se acepta `Ctrl`, `Alt` o `Win` con otra tecla, o una tecla F1 a F24. Una letra sola, o con `Shift`, no se podría volver a escribir en ninguna app. La regla no aplica al atajo que ya está en `settings.json`.
+- La captura ignora las teclas de símbolo, como `Ñ`, `,` o `-`. `global-hotkey` las registra en Windows según su posición en el teclado de Estados Unidos, así que en un teclado en español el atajo quedaría en otra tecla.
+- Antes de guardar, `is_available` registra el atajo y lo suelta. Si otra app lo usa, el anterior sigue funcionando y no hay nada que deshacer.
+- El atajo actual sigue activo durante la captura. Pulsarlo empieza un dictado normal.
+
 Se descartan:
 
 - Definir la ventana oculta en `tauri.conf.json`, como la píldora. Sería otro proceso de WebView2 en memoria aunque nadie abra los ajustes.
@@ -47,8 +60,13 @@ Se descartan:
 - Fluent UI React o Radix. Son dependencias grandes, o varias, para cuatro pestañas con pocos controles.
 - Agregar la entrada del evento a la lista sin volver a leer. Habría que repetir en la interfaz el límite de 20 entradas.
 
+- Casillas para los modificadores y una lista de teclas. Son más lentas de usar.
+- Suspender el atajo actual durante la captura. Pediría otro estado más en la sesión.
+
 ## Consecuencias
 
+- Windows y WebView2 se quedan con algunas combinaciones, como Win+L, y la captura no las recibe.
+- En un teclado en español, `Ctrl+Alt` equivale a AltGr: un atajo como `Ctrl+Alt+Q` impide escribir `@`.
 - Abrir la ventana tarda lo que tarda WebView2 en cargar la página, unas décimas de segundo.
 - La posición y el tamaño de la ventana no se recuerdan.
 - Una pestaña nueva, como Modelo en SPEC 06, solo se suma a la lista de `SettingsWindow.tsx`.

@@ -118,6 +118,71 @@
   background: var(--settings-hover);
 }
 
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 0 12px;
+}
+
+/* Dentro de la tarjeta, y no sobre su borde. */
+.settings-group legend {
+  float: left;
+  padding: 0;
+  font-weight: 600;
+}
+
+.settings-group:disabled {
+  opacity: 60%;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+}
+
+.settings-choice input {
+  margin: 0;
+  accent-color: var(--settings-accent);
+}
+
+.settings-hotkey {
+  padding: 5px 10px;
+  border: 1px solid var(--settings-border);
+  border-radius: 4px;
+  background: var(--settings-background);
+  font: inherit;
+}
+
+.settings-hint {
+  margin: 0;
+}
+
+.settings-hint:not(.settings-error) {
+  color: var(--settings-muted);
+}
+
+/* Abajo y a la vista, aunque la pestaña esté desplazada. */
+.settings-waiting {
+  position: sticky;
+  bottom: 0;
+  margin: 12px 0 0;
+  padding: 10px 16px;
+  border: 1px solid var(--settings-border);
+  border-radius: 6px;
+  background: var(--settings-card);
+}
+
 .history-list {
   display: flex;
   flex-direction: column;

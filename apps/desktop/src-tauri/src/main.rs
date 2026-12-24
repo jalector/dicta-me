@@ -10,6 +10,7 @@ mod hotkey;
 mod notices;
 mod pill;
 mod restart;
+mod settings;
 mod settings_window;
 mod state;
 mod tray;
@@ -61,7 +62,10 @@ fn main() {
             pill::set_pill_visible,
             notices::startup_notice,
             history::recent_history,
-            history::copy_text
+            history::copy_text,
+            settings::get_settings,
+            settings::set_hotkey,
+            settings::set_mode
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar la app de Tauri");
@@ -82,20 +86,23 @@ fn spawn_startup(app: AppHandle) -> io::Result<()> {
                 .runtime()
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            launch(&app, &mut runtime, false);
+            launch(&app, &mut runtime, AppStatus::Starting);
         })?;
     Ok(())
 }
 
-/// Arranca la sesión con los ajustes guardados y muestra el resultado en la bandeja
-/// y, si falla, en la píldora. Con `paused`, la sesión nueva queda en pausa.
+/// Arranca la sesión con los ajustes guardados y muestra el resultado en la bandeja.
+///
+/// `previous` es el estado de la app antes de arrancar: si estaba en pausa, la sesión
+/// nueva queda en pausa. Si el arranque falla por un motivo distinto del que ya había,
+/// avisa en la píldora y lo devuelve.
 ///
 /// Quien llama tiene el candado de `Runtime` y dejó la app en `Starting`.
-fn launch(app: &AppHandle, runtime: &mut Runtime, paused: bool) {
+fn launch(app: &AppHandle, runtime: &mut Runtime, previous: AppStatus) -> Option<StartFailure> {
     let state = app.state::<AppState>();
     let changed = match start_dictation(app, &mut runtime.model) {
         Ok(session) => {
-            if paused {
+            if previous == AppStatus::Paused {
                 session.pause();
             }
             runtime.session = Some(session);
@@ -107,12 +114,11 @@ fn launch(app: &AppHandle, runtime: &mut Runtime, paused: bool) {
             state.start_failed(StartFailure::from(&e))
         }
     };
-    if let Some(status) = changed {
-        tray::refresh(app);
-        if let AppStatus::Unavailable(failure) = status {
-            notices::emit_notice(app, Notice::from(failure));
-        }
-    }
+    let status = changed?;
+    tray::refresh(app);
+    let failure = restart::new_failure(previous, status)?;
+    notices::emit_notice(app, Notice::from(failure));
+    Some(failure)
 }
 
 /// Motivo por el que la app sigue sin dictado.

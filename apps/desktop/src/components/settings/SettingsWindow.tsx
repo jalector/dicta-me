@@ -1,22 +1,28 @@
 import { useRef, type ComponentType, type KeyboardEvent } from "react";
+import { useSettings, type SettingsView } from "../../viewmodels/useSettings";
 import { useSettingsTab } from "../../viewmodels/useSettingsTab";
+import { GeneralTab } from "./GeneralTab";
 import { HistoryTab } from "./HistoryTab";
 import "./Settings.css";
 
 interface TabDefinition {
   id: string;
   label: string;
-  Panel: ComponentType;
+  Panel: ComponentType<{ view: SettingsView }>;
 }
 
 /** Pestañas en orden. La primera es la que se abre por defecto. */
 const TABS: readonly [TabDefinition, ...TabDefinition[]] = [
+  { id: "general", label: "General", Panel: GeneralTab },
   { id: "history", label: "Historial", Panel: HistoryTab },
 ];
 
 /** Ventana de ajustes e historial (RF-07, RF-09). */
 export function SettingsWindow() {
   const [selected, select] = useSettingsTab(TABS);
+  // Vive aquí, y no en cada pestaña, para no perder un cambio en curso al cambiar de
+  // pestaña.
+  const view = useSettings();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const { Panel } = selected;
 
@@ -76,7 +82,17 @@ export function SettingsWindow() {
         id="settings-panel"
         aria-labelledby={`tab-${selected.id}`}
       >
-        <Panel />
+        {view.loadFailed && selected.id !== "history" && (
+          <p className="settings-error" role="alert">
+            No se pudieron leer los ajustes
+          </p>
+        )}
+        <Panel view={view} />
+        {view.waiting && (
+          <p className="settings-waiting" role="status">
+            Se aplicará al terminar el dictado en curso
+          </p>
+        )}
       </main>
     </div>
   );
