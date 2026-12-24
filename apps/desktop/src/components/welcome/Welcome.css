@@ -17,6 +17,9 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  /* Deja sitio al borde del foco, que el desplazamiento recortaría. */
+  margin: -4px;
+  padding: 4px;
   overflow-y: auto;
 }
 
@@ -93,6 +96,13 @@
   transition: transform 50ms linear;
 }
 
-.meter-status {
+.welcome-status {
   margin: 0;
+}
+
+.welcome-box {
+  box-sizing: border-box;
+  flex: none;
+  width: 100%;
+  resize: none;
 }

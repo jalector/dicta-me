@@ -19,8 +19,10 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::events::emit_logged;
 use crate::notices::{self, Notice};
 use crate::settings::{self, ModelPayload, SettingsError};
+use crate::settings_window::{self, SettingsTab};
 use crate::state::{AppState, AppStatus, StartFailure};
 use crate::tray;
+use crate::welcome_window::WELCOME_LABEL;
 
 /// Avance o cambio de estado de la descarga. Payload: [`DownloadPayload`].
 pub const MODEL_DOWNLOAD: &str = "model:download";
@@ -311,7 +313,12 @@ fn run(app: &AppHandle, models: &Path, mut batch: Batch) {
         Ok(()) => {
             change(app, DownloadState::Applying { model });
             let applied = settings::apply_model(app, model).map(drop);
-            outcome(model, applied, app.state::<AppState>().status())
+            let status = app.state::<AppState>().status();
+            let welcome_open = app.get_webview_window(WELCOME_LABEL).is_some();
+            if needs_general(status, welcome_open) {
+                settings_window::open(app, Some(SettingsTab::General));
+            }
+            outcome(model, applied, status)
         }
         Err(error) => {
             eprintln!("dicta-me: {error}");
@@ -338,6 +345,12 @@ fn failure(error: &DownloadError) -> Option<DownloadFailure> {
         DownloadError::Checksum => Some(DownloadFailure::Checksum),
         DownloadError::Cancelled => None,
     }
+}
+
+/// Si hay que abrir General para elegir otro atajo, como al arrancar (ADR 0023). El
+/// primer arranque ya lo permite en su último paso.
+fn needs_general(status: AppStatus, welcome_open: bool) -> bool {
+    status == AppStatus::Unavailable(StartFailure::Hotkey) && !welcome_open
 }
 
 /// Estado final y aviso de la píldora después de aplicar el modelo. `status` es el de
@@ -413,6 +426,24 @@ mod tests {
             model: FAST,
             downloaded,
             total,
+        }
+    }
+
+    #[test]
+    fn rf08_taken_hotkey_opens_general_only_without_welcome() {
+        let taken = AppStatus::Unavailable(StartFailure::Hotkey);
+        assert!(needs_general(taken, false));
+        // El último paso del primer arranque ya permite elegir otro.
+        assert!(!needs_general(taken, true));
+
+        for status in [
+            AppStatus::Ready,
+            AppStatus::Paused,
+            AppStatus::Unavailable(StartFailure::ModelMissing),
+            AppStatus::Unavailable(StartFailure::Other),
+            AppStatus::Quitting,
+        ] {
+            assert!(!needs_general(status, false), "{status:?}");
         }
     }
 

@@ -38,7 +38,8 @@ export interface SettingsView {
   waiting: boolean;
   /** Último cambio que falló, con su texto en español. */
   error: { field: SettingsField; message: string } | null;
-  changeHotkey: (hotkey: string) => void;
+  /** Indica si el cambio quedó guardado. */
+  changeHotkey: (hotkey: string) => Promise<boolean>;
   changeMode: (mode: DictationMode) => void;
   /** `null`: predeterminado del sistema. */
   changeMicrophone: (microphone: string | null) => void;
@@ -138,9 +139,7 @@ export function useSettings(): SettingsView {
     applying,
     waiting,
     error,
-    changeHotkey: (hotkey) => {
-      void apply("hotkey", hotkey, setHotkey);
-    },
+    changeHotkey: (hotkey) => apply("hotkey", hotkey, setHotkey),
     changeMode: (mode) => {
       void apply("mode", mode, setMode);
     },

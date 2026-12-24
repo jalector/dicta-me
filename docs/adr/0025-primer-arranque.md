@@ -50,9 +50,22 @@ Hasta SPEC 05, la falta del modelo se avisaba en rojo en la píldora (ADR 0019).
 - Cada paso le da el foco a su título al aparecer, para seguir con el teclado desde ahí.
 - La ventana se puede cerrar en cualquier momento. La descarga sigue, y la píldora avisa al terminar.
 
+**Dictado de prueba** (`DictationStep.tsx`):
+
+- El texto llega por el camino real: atajo, transcripción y Ctrl+V. El cuadro recibe el foco al entrar al paso y al guardar otro atajo.
+- La instrucción aparece cuando la descarga está en `idle`, el modelo de los ajustes está en disco y `startup_notice` devuelve `null`.
+- Un pegado en el cuadro confirma el dictado. Escribir a mano no cuenta.
+- Si el atajo está ocupado, se cambia ahí mismo. Si la ventana está cerrada al terminar la descarga, se abren los ajustes en General, como al arrancar (ADR 0023).
+
+**La píldora sobre las ventanas de dicta-me** (`pill.rs`):
+
+- En Windows, la píldora se muestra con `ShowWindow` y `SW_SHOWNA`, y se oculta con `SW_HIDE`. `WebviewWindow::show` usa `SW_SHOW`, que activa la ventana cuando dicta-me es la app del frente, aunque lleve `WS_EX_NOACTIVATE`. Ctrl+V llegaba a la píldora, y el dictado de prueba no escribía en el cuadro. Esto completa el ADR 0019.
+- `src-tauri` suma el crate `windows` solo en Windows, en la misma versión que ya usa Tauri. `Cargo.lock` no suma ningún crate.
+
 Se descartan:
 
 - Repetir el primer arranque hasta completar los pasos. Habría que guardar en `settings.json` cuáles se hicieron.
+- Devolver el foco a la ventana después de mostrar la píldora con `set_focus`. Tauri puede simular una pulsación de Alt para lograrlo, y soltaría un atajo que se mantiene, como Ctrl+Alt+Espacio.
 - Un paso obligatorio tras otro. Un micrófono que falla dejaría a la persona atascada, y esperar la descarga sin hacer nada alarga el proceso.
 - Una pestaña de los ajustes en lugar de una ventana. La persona vería opciones que todavía no necesita.
 - Cancelar la descarga al cerrar la ventana, o preguntar antes de cerrar.

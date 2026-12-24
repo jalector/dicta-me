@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { closeWelcome } from "../../ipc/commands";
+import type { ModelName } from "../../ipc/events";
 import { useModels, type ModelsView } from "../../viewmodels/useModels";
 import { useSettings } from "../../viewmodels/useSettings";
 import { DownloadBar } from "../DownloadBar";
 import "../settings/Settings.css";
+import { DictationStep } from "./DictationStep";
 import { MicrophoneStep } from "./MicrophoneStep";
 import { ModelStep } from "./ModelStep";
 import "./Welcome.css";
@@ -65,21 +67,33 @@ export function WelcomeWindow() {
             }}
           />
         )}
-        {step === "dictation" && (
-          <div className="welcome-actions">
-            <button
-              type="button"
-              className="settings-button welcome-primary"
-              onClick={() => {
-                void closeWelcome();
-              }}
-            >
-              Terminar
-            </button>
-          </div>
+        {step === "dictation" && view.settings !== null && (
+          <DictationStep
+            view={view}
+            settings={view.settings}
+            modelReady={isModelReady(models, view.settings.model)}
+            onFinish={() => {
+              void closeWelcome();
+            }}
+          />
         )}
       </main>
       <DownloadBar view={bar} />
     </div>
+  );
+}
+
+/**
+ * La descarga terminó y el modelo de los ajustes está en disco. Sin descarga también
+ * puede faltar: se pudo cancelar desde la ventana de ajustes.
+ */
+function isModelReady(
+  { models, download }: ModelsView,
+  current: ModelName,
+): boolean {
+  return (
+    download.state === "idle" &&
+    (models?.some(({ name, installed }) => name === current && installed) ??
+      false)
   );
 }

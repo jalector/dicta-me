@@ -1,4 +1,4 @@
-// Captura del atajo en la pestaña General (RF-07), como funciones puras. Ver ADR 0023.
+// Captura del atajo en los ajustes y el primer arranque (RF-07), como funciones puras. Ver ADR 0023.
 
 /** Lo que se usa de un `KeyboardEvent`. */
 export interface KeyInput {

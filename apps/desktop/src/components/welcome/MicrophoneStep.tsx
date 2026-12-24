@@ -43,7 +43,7 @@ export function MicrophoneStep({
             las apps de escritorio
           </p>
         ) : (
-          <p className="meter-status" role="status">
+          <p className="welcome-status" role="status">
             {STATUS_TEXTS[status]}
           </p>
         )}

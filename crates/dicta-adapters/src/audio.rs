@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, Sample, SampleFormat, SizedSample, StreamConfig};
+use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample, StreamConfig};
 use dicta_core::error::CoreError;
 use dicta_core::model::AudioBuffer;
 use dicta_core::ports::AudioSource;
@@ -313,7 +313,10 @@ where
                             .error
                             .get_or_insert_with(|| format!("el micrófono falló: {error}"));
                     }
-                } else if let Some(on_level) = &level_on_error {
+                } else if let Some(on_level) = &level_on_error
+                    // Un salto en el audio no cierra el stream: siguen llegando niveles.
+                    && error.kind() != ErrorKind::Xrun
+                {
                     // Sin grabación no hay a quién avisar. Si el micrófono se desconecta
                     // ya no llegan niveles: que el medidor no se quede en el último.
                     on_level(0.0);

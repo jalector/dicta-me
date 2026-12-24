@@ -69,8 +69,8 @@ fn only_pill<'a>(mut windows: impl Iterator<Item = &'a str>) -> bool {
 /// Aviso del arranque fallido, o `null` si el dictado arrancó, sigue arrancando o falta
 /// el modelo.
 ///
-/// La píldora y la pestaña General lo piden al cargar, porque el evento puede salir
-/// antes de que ellas escuchen.
+/// La píldora, la pestaña General y el dictado de prueba lo piden al cargar, porque el
+/// evento puede salir antes de que ellos escuchen.
 #[tauri::command]
 pub fn startup_notice(app: AppHandle) -> Option<Notice> {
     match app.state::<AppState>().status() {
