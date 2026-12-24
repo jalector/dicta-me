@@ -2,6 +2,7 @@ import { useRef, type ComponentType, type KeyboardEvent } from "react";
 import { useSettings, type SettingsView } from "../../viewmodels/useSettings";
 import { useSettingsTab } from "../../viewmodels/useSettingsTab";
 import { AudioTab } from "./AudioTab";
+import { DictionaryTab } from "./DictionaryTab";
 import { GeneralTab } from "./GeneralTab";
 import { HistoryTab } from "./HistoryTab";
 import "./Settings.css";
@@ -16,10 +17,11 @@ interface TabDefinition {
 const TABS: readonly [TabDefinition, ...TabDefinition[]] = [
   { id: "general", label: "General", Panel: GeneralTab },
   { id: "audio", label: "Audio", Panel: AudioTab },
+  { id: "dictionary", label: "Diccionario", Panel: DictionaryTab },
   { id: "history", label: "Historial", Panel: HistoryTab },
 ];
 
-/** Ventana de ajustes e historial (RF-07, RF-09). */
+/** Ventana de ajustes e historial (RF-07, RF-09, RF-11). */
 export function SettingsWindow() {
   const [selected, select] = useSettingsTab(TABS);
   // Vive aquí, y no en cada pestaña, para no perder un cambio en curso al cambiar de

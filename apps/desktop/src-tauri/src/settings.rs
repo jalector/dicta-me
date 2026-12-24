@@ -1,4 +1,4 @@
-//! Comandos de la ventana de ajustes (RF-07, RF-10). Ver ADR 0022 y ADR 0023.
+//! Comandos de la ventana de ajustes (RF-07, RF-10, RF-11). Ver ADR 0022 y ADR 0023.
 //!
 //! Hay un comando por ajuste: cada uno lee los ajustes del disco, cambia un solo
 //! campo, los guarda y reinicia la sesión. Dos cambios seguidos no se pisan.
@@ -50,7 +50,7 @@ pub enum ModePayload {
 }
 
 /// Reemplazo del diccionario personal.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplacementPayload {
     pub from: String,
     pub to: String,
@@ -68,6 +68,12 @@ impl From<Settings> for SettingsPayload {
                 .map(|Replacement { from, to }| ReplacementPayload { from, to })
                 .collect(),
         }
+    }
+}
+
+impl From<ReplacementPayload> for Replacement {
+    fn from(ReplacementPayload { from, to }: ReplacementPayload) -> Self {
+        Self { from, to }
     }
 }
 
@@ -136,6 +142,20 @@ pub async fn set_microphone(
 ) -> Result<SettingsPayload, SettingsError> {
     update(app, move |_, settings| {
         Ok(replace(&mut settings.microphone, microphone))
+    })
+    .await
+}
+
+/// Cambia el diccionario completo (RF-11). La ventana ya quitó los espacios de los
+/// extremos y rechazó las frases vacías y las repetidas.
+#[tauri::command]
+pub async fn set_dictionary(
+    app: AppHandle,
+    dictionary: Vec<ReplacementPayload>,
+) -> Result<SettingsPayload, SettingsError> {
+    let dictionary = dictionary.into_iter().map(Replacement::from).collect();
+    update(app, move |_, settings| {
+        Ok(replace(&mut settings.dictionary, dictionary))
     })
     .await
 }
@@ -242,6 +262,20 @@ mod tests {
         for (error, expected) in rows {
             assert_eq!(json(&error), expected);
         }
+    }
+
+    #[test]
+    fn rf11_reads_replacements_from_the_window() {
+        let read: ReplacementPayload =
+            serde_json::from_str(r#"{"from":"punto y aparte","to":"\n"}"#).expect("reemplazo");
+
+        assert_eq!(
+            Replacement::from(read),
+            Replacement {
+                from: "punto y aparte".into(),
+                to: "\n".into(),
+            }
+        );
     }
 
     #[test]

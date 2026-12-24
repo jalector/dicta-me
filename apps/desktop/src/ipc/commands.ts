@@ -49,6 +49,16 @@ export function setMicrophone(
   return invoke<SettingsPayload>("set_microphone", { microphone });
 }
 
+/**
+ * Guarda y aplica el diccionario completo (RF-11). Espera a que termine un dictado en
+ * curso.
+ */
+export function setDictionary(
+  dictionary: Replacement[],
+): Promise<SettingsPayload> {
+  return invoke<SettingsPayload>("set_dictionary", { dictionary });
+}
+
 /** Nombres de los micrófonos conectados, sin repetir. */
 export function listMicrophones(): Promise<string[]> {
   return invoke<string[]>("list_microphones");

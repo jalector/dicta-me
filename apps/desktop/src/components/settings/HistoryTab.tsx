@@ -24,7 +24,7 @@ export function HistoryTab() {
       {entries?.length === 0 && (
         <p className="settings-empty">Todavía no hay dictados</p>
       )}
-      <ul className="history-list">
+      <ul className="settings-list">
         {entries?.map((entry) => (
           <HistoryItem
             key={entry.createdAt}

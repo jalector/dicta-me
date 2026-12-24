@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-12-23
-- Requerimientos: RF-07, RF-09, RF-10, RNF-05
+- Requerimientos: RF-07, RF-09, RF-10, RF-11, RNF-05
 
 ## Contexto
 
@@ -12,6 +12,7 @@ La especificación pide una ventana de ajustes e historial con pestañas, que se
 - Con qué se construye. SPEC 04 dejó abierto si necesita una librería de componentes.
 - Cómo se elige un atajo, cuáles se aceptan y qué pasa si otra app ya lo usa.
 - Qué se ve si el micrófono elegido no está conectado.
+- Cómo se escribe un salto de línea en el diccionario, y qué reemplazos se aceptan.
 - Cómo leen los datos y copian al portapapeles las pestañas. La interfaz nunca llama a librerías de sistema, y toda entrada y salida de la sesión pasa por un puerto del núcleo.
 
 ## Decisión
@@ -60,6 +61,15 @@ La especificación pide una ventana de ajustes e historial con pestañas, que se
 - Un micrófono elegido que no está en la lista se conserva como «(no conectado)». Mientras tanto se dicta con el predeterminado del sistema, y al reconectarlo se vuelve a usar (ADR 0013).
 - Dos micrófonos con el mismo nombre se ven como uno solo. El adaptador usa el primero.
 
+**Editar el diccionario:**
+
+- Un campo de una línea no puede guardar `\n`. En el formulario y en la lista el salto se ve como `⏎`, y se convierte en `\n` al guardar. El botón «Salto de línea» lo inserta donde está el cursor.
+- No se guarda una frase vacía, un reemplazo vacío ni una frase repetida. Dos frases son la misma aunque cambien las mayúsculas, porque el núcleo las busca así (ADR 0009). Un reemplazo vacío borraría palabras del dictado sin que se note.
+- Las reglas viven en `dictionaryForm.ts`. El comando `set_dictionary` guarda la lista completa tal como llega.
+- Las entradas nuevas van al final. Editar conserva la posición, y mientras se edita una no se pueden cambiar las demás.
+- Borrar no pide confirmación.
+- Si no se puede guardar, el formulario conserva lo escrito y el error se ve junto a la entrada.
+
 Se descartan:
 
 - Definir la ventana oculta en `tauri.conf.json`, como la píldora. Sería otro proceso de WebView2 en memoria aunque nadie abra los ajustes.
@@ -68,6 +78,7 @@ Se descartan:
 - Agregar la entrada del evento a la lista sin volver a leer. Habría que repetir en la interfaz el límite de 20 entradas.
 - Casillas para los modificadores y una lista de teclas. Son más lentas de usar.
 - Leer la lista de micrófonos cada pocos segundos, o escuchar los cambios de Windows. Es más trabajo para algo que ocurre pocas veces.
+- Un campo de varias líneas para el reemplazo. Un salto al final no se distingue, y Entrar no podría guardar.
 - Suspender el atajo actual durante la captura. Pediría otro estado más en la sesión.
 
 ## Consecuencias

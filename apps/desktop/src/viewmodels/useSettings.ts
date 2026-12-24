@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getSettings,
+  setDictionary,
   setHotkey,
   setMicrophone,
   setMode,
   type DictationMode,
+  type Replacement,
   type SettingsError,
   type SettingsPayload,
 } from "../ipc/commands";
@@ -36,6 +38,8 @@ export interface SettingsView {
   changeMode: (mode: DictationMode) => void;
   /** `null`: predeterminado del sistema. */
   changeMicrophone: (microphone: string | null) => void;
+  /** Indica si el cambio quedó guardado. */
+  changeDictionary: (dictionary: Replacement[]) => Promise<boolean>;
 }
 
 /**
@@ -82,23 +86,26 @@ export function useSettings(): SettingsView {
 
   useKeepFocus(applying);
 
+  // Devuelve si el cambio quedó guardado.
   const apply = async <Field extends SettingsField>(
     field: Field,
     value: SettingsPayload[Field],
     save: (value: SettingsPayload[Field]) => Promise<SettingsPayload>,
-  ) => {
+  ): Promise<boolean> => {
     if (settings === null || applying) {
-      return;
+      return false;
     }
     setApplying(true);
     setError(null);
     setSettings({ ...settings, [field]: value });
     try {
       setSettings(await save(value));
+      return true;
     } catch (reason) {
       setError({ field, message: errorMessage(reason) });
       // Con `startFailed` el cambio sí se guardó: decide el disco.
       setSettings(await getSettings().catch(() => settings));
+      return reason === "startFailed";
     } finally {
       setApplying(false);
     }
@@ -119,6 +126,8 @@ export function useSettings(): SettingsView {
     changeMicrophone: (microphone) => {
       void apply("microphone", microphone, setMicrophone);
     },
+    changeDictionary: (dictionary) =>
+      apply("dictionary", dictionary, setDictionary),
   };
 }
 

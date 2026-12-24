@@ -67,6 +67,7 @@ fn main() {
             settings::set_hotkey,
             settings::set_mode,
             settings::set_microphone,
+            settings::set_dictionary,
             settings::list_microphones
         ])
         .run(tauri::generate_context!())
