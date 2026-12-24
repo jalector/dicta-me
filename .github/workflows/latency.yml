@@ -52,8 +52,20 @@ jobs:
           rustup toolchain install
           rustup show active-toolchain
 
+      # whisper.cpp se compila para el procesador del runner (`GGML_NATIVE`), y los
+      # runners no tienen todos el mismo. Una compilación de otro procesador puede
+      # terminar con «Illegal instruction», así que cada uno usa su propia caché.
+      - name: Identificar el procesador
+        id: cpu
+        run: |
+          grep -m1 '^model name' /proc/cpuinfo
+          grep -m1 '^flags' /proc/cpuinfo
+          echo "id=$(grep -E -m2 '^(model name|flags)' /proc/cpuinfo | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
       - name: Caché de Rust
         uses: Swatinem/rust-cache@v2
+        with:
+          key: cpu-${{ steps.cpu.outputs.id }}
 
       - name: Caché de los modelos
         id: models
