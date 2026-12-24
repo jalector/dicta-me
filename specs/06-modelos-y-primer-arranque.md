@@ -1,6 +1,6 @@
 # SPEC 06 — M4 · Modelos y primer arranque
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 03, SPEC 04, SPEC 05
 > **Fecha:** 2026-12-23
 > **Requerimientos:** RF-07, RF-08, RNF-03, RNF-04
@@ -468,53 +468,53 @@ Las pruebas a mano usan `pnpm --dir apps/desktop tauri dev`. Para probar el prim
 
 **Primer arranque (RF-08):**
 
-- [ ] Sin modelos, al arrancar se abre la ventana de bienvenida y la píldora no muestra ningún error.
-- [ ] Descargar el modelo rápido muestra una barra que avanza, y se puede probar el micrófono mientras tanto.
-- [ ] El medidor sube al hablar y baja al callar. Al elegir otro micrófono, mide el nuevo.
-- [ ] Con el micrófono silenciado, a los 5 segundos aparece la sugerencia y Continuar sigue activo.
-- [ ] El dictado de prueba escribe en el cuadro de texto lo que se dictó con el atajo.
-- [ ] Con el atajo ocupado por otra app, el paso 3 permite elegir otro y dictar sin salir de la ventana.
-- [ ] Los tres pasos se pueden completar solo con el teclado.
-- [ ] Del arranque sin modelos al primer dictado pasan menos de 3 minutos con el modelo rápido.
-- [ ] En el siguiente arranque, con el modelo ya descargado, la ventana no aparece.
+- [x] Sin modelos, al arrancar se abre la ventana de bienvenida y la píldora no muestra ningún error.
+- [x] Descargar el modelo rápido muestra una barra que avanza, y se puede probar el micrófono mientras tanto.
+- [x] El medidor sube al hablar y baja al callar. Al elegir otro micrófono, mide el nuevo.
+- [x] Con el micrófono silenciado, a los 5 segundos aparece la sugerencia y Continuar sigue activo.
+- [x] El dictado de prueba escribe en el cuadro de texto lo que se dictó con el atajo.
+- [x] Con el atajo ocupado por otra app, el paso 3 permite elegir otro y dictar sin salir de la ventana.
+- [x] Los tres pasos se pueden completar solo con el teclado.
+- [x] Del arranque sin modelos al primer dictado pasan menos de 3 minutos con el modelo rápido.
+- [x] En el siguiente arranque, con el modelo ya descargado, la ventana no aparece.
 
 **Descarga (RF-08, RNF-04):**
 
-- [ ] Los archivos descargados tienen el tamaño y el SHA-256 de la tabla del README.
-- [ ] Al apagar el Wi-Fi durante la descarga aparece «Se cortó la descarga. Revisa tu conexión a internet» en 20 segundos o menos.
-- [ ] Al volver el Wi-Fi, Reintentar sigue desde donde quedó.
-- [ ] Al salir de la app a media descarga y volver a abrirla, el botón dice «Continuar descarga» y la barra no empieza en cero.
-- [ ] Cancelar regresa a la elección de modelo, y permite descargar el otro.
-- [ ] Al cerrar la ventana la descarga sigue, y la bandeja muestra el porcentaje.
-- [ ] Con las ventanas cerradas, la píldora avisa «El modelo está listo. Ya puedes dictar» y el atajo dicta sin reiniciar la app.
-- [ ] Con los modelos descargados y el Wi-Fi apagado, la app arranca y dicta.
+- [x] Los archivos descargados tienen el tamaño y el SHA-256 de la tabla del README.
+- [x] Al apagar el Wi-Fi durante la descarga aparece «Se cortó la descarga. Revisa tu conexión a internet» en 20 segundos o menos.
+- [x] Al volver el Wi-Fi, Reintentar sigue desde donde quedó.
+- [x] Al salir de la app a media descarga y volver a abrirla, el botón dice «Continuar descarga» y la barra no empieza en cero.
+- [x] Cancelar regresa a la elección de modelo, y permite descargar el otro.
+- [x] Al cerrar la ventana la descarga sigue, y la bandeja muestra el porcentaje.
+- [x] Con las ventanas cerradas, la píldora avisa «El modelo está listo. Ya puedes dictar» y el atajo dicta sin reiniciar la app.
+- [x] Con los modelos descargados y el Wi-Fi apagado, la app arranca y dicta.
 
 **Pestaña Modelo (RF-07):**
 
-- [ ] Muestra los dos modelos con su tamaño y cuál está en uso.
-- [ ] «Descargar y usar» en el modelo que falta permite seguir dictando con el actual y cambia solo al terminar.
-- [ ] Volver a un modelo ya descargado no usa la red.
-- [ ] Un cambio de modelo durante un dictado espera a que termine: el texto se pega y se guarda en el historial.
-- [ ] El modelo elegido sigue ahí después de cerrar y abrir la app.
-- [ ] Con el primer arranque y los ajustes abiertos a la vez, las dos ventanas muestran el mismo avance.
+- [x] Muestra los dos modelos con su tamaño y cuál está en uso.
+- [x] «Descargar y usar» en el modelo que falta permite seguir dictando con el actual y cambia solo al terminar.
+- [x] Volver a un modelo ya descargado no usa la red.
+- [x] Un cambio de modelo durante un dictado espera a que termine: el texto se pega y se guarda en el historial.
+- [x] El modelo elegido sigue ahí después de cerrar y abrir la app.
+- [x] Con el primer arranque y los ajustes abiertos a la vez, las dos ventanas muestran el mismo avance.
 
 **Archivos dañados:**
 
-- [ ] Con un modelo de voz recortado a la mitad, al arrancar se abre la ventana de bienvenida.
-- [ ] Con un VAD del mismo tamaño y otro contenido, al arrancar se abre la ventana de bienvenida.
+- [x] Con un modelo de voz recortado a la mitad, al arrancar se abre la ventana de bienvenida.
+- [x] Con un VAD del mismo tamaño y otro contenido, al arrancar se abre la ventana de bienvenida.
 
 **Código, pruebas y documentación:**
 
-- [ ] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
-- [ ] `crates/dicta-core/` no cambia.
-- [ ] `ureq` solo aparece en `dicta-adapters`, y `cargo deny check` lo comprueba.
-- [ ] `package.json` no suma dependencias.
-- [ ] El formato de `settings.json` y `history.json` no cambia.
-- [ ] El aviso `modelMissing` ya no existe en `apps/desktop/src/` como aviso de la píldora.
-- [ ] Las secciones 5, 6.1, 7 y 9 de `docs/especificacion.md`, `CLAUDE.md` y `README.md` reflejan este spec.
-- [ ] `docs/adr/` contiene los ADR `0024` y `0025`, cada uno con las secciones Contexto, Decisión y Consecuencias.
-- [ ] RF-05 a RF-11 se pueden probar a mano en Windows, con lo que M4 queda terminado.
-- [ ] `ci (windows-latest)`, `ci (macos-latest)` y `latency (windows-latest)` quedan en verde en el PR, que cita RF-07, RF-08, RNF-03 y RNF-04.
+- [x] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
+- [x] `crates/dicta-core/` no cambia.
+- [x] `ureq` solo aparece en `dicta-adapters`, y `cargo deny check` lo comprueba.
+- [x] `package.json` no suma dependencias.
+- [x] El formato de `settings.json` y `history.json` no cambia.
+- [x] El aviso `modelMissing` ya no existe en `apps/desktop/src/` como aviso de la píldora.
+- [x] Las secciones 5, 6.1, 7 y 9 de `docs/especificacion.md`, `CLAUDE.md` y `README.md` reflejan este spec.
+- [x] `docs/adr/` contiene los ADR `0024` y `0025`, cada uno con las secciones Contexto, Decisión y Consecuencias.
+- [x] RF-05 a RF-11 se pueden probar a mano en Windows, con lo que M4 queda terminado.
+- [x] `ci (windows-latest)`, `ci (macos-latest)` y `latency (windows-latest)` quedan en verde en el PR, que cita RF-07, RF-08, RNF-03 y RNF-04.
 
 ## 6. Decisiones
 
