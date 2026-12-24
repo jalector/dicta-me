@@ -46,6 +46,7 @@ RNF-01 pide que el texto se inserte en 3 s o menos para 10 s de audio, con el mo
 - Se lanza a mano (`workflow_dispatch`) y en cada `pull_request` hacia `master` que cambia `crates/dicta-adapters/**`, `crates/dicta-cli/**`, `Cargo.lock` o el propio workflow.
 - Tiene un solo job, `latency (windows-latest)`. No es un check obligatorio en la protección de `master`: hacerlo obligatorio cambiaría el ADR 0006 y alargaría los PR de la interfaz.
 - Guarda los modelos en la caché de GitHub con una clave que incluye sus SHA-256. Si no están en caché, baja el modelo rápido y el VAD de Hugging Face, y siempre comprueba su SHA-256.
+- La clave de la caché de Rust incluye el modelo del procesador y sus instrucciones. whisper.cpp se compila para el procesador del runner (`GGML_NATIVE`), y reutilizar esa compilación en otro puede terminar con `Illegal instruction`.
 - Corre `cargo run --release -p dicta-cli -- bench` con el audio fijo, `--runs 5`, `--expect "en un lugar de la mancha"` y `--summary "$GITHUB_STEP_SUMMARY"`, así que la tabla queda en el resumen del job.
 - No usa `--no-paste`: la medición incluye el pegado.
 
