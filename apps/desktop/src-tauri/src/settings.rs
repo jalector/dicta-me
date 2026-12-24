@@ -190,8 +190,12 @@ pub async fn set_model(
     app: AppHandle,
     model: ModelPayload,
 ) -> Result<SettingsPayload, SettingsError> {
-    let choice = ModelChoice::from(model);
-    update(app, move |app, settings| {
+    blocking(move || apply_model(&app, model.into())).await
+}
+
+/// Cambia de modelo desde un hilo aparte: el de `set_model` o el de la descarga.
+pub fn apply_model(app: &AppHandle, choice: ModelChoice) -> Result<SettingsPayload, SettingsError> {
+    apply(app, |app, settings| {
         // Sin modelo hay que reiniciar aunque el de los ajustes no cambie: el archivo
         // pudo aparecer después de arrancar.
         let without_model =
@@ -203,7 +207,6 @@ pub async fn set_model(
         settings.model = choice;
         Ok(true)
     })
-    .await
 }
 
 /// Comprueba que el modelo esté completo y que su SHA-256 coincida. Si no coincide,
@@ -239,40 +242,53 @@ pub fn list_microphones() -> Result<Vec<String>, ()> {
     audio::input_device_names().map_err(|e| eprintln!("dicta-me: {e}"))
 }
 
-/// Aplica un cambio en el orden del ADR 0022. `change` modifica los ajustes leídos del
-/// disco y devuelve `false` si no hay nada que aplicar.
-///
-/// Corre en un hilo aparte, porque puede esperar a que termine un dictado. El candado
-/// hace que los cambios se apliquen de uno en uno.
+/// `apply` para los comandos, en un hilo aparte.
 async fn update(
     app: AppHandle,
     change: impl FnOnce(&AppHandle, &mut Settings) -> Result<bool, SettingsError> + Send + 'static,
 ) -> Result<SettingsPayload, SettingsError> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<AppState>();
-        let mut runtime = state
-            .runtime()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+    blocking(move || apply(&app, change)).await
+}
 
-        let repository = repository(&app)?;
-        let mut settings = repository.load().map_err(|e| storage(&e))?;
-        if !change(&app, &mut settings)? {
-            return Ok(settings.into());
-        }
-        repository.save(&settings).map_err(|e| storage(&e))?;
+/// Corre `work` en un hilo aparte, porque puede esperar a que termine un dictado.
+async fn blocking(
+    work: impl FnOnce() -> Result<SettingsPayload, SettingsError> + Send + 'static,
+) -> Result<SettingsPayload, SettingsError> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        // Solo falla si el hilo entró en pánico, y no se sabe en qué punto.
+        .unwrap_or(Err(SettingsError::StartFailed))
+}
 
-        let failure = restart::restart(&app, &mut runtime);
-        // También si el dictado no volvió a arrancar: el cambio ya está en el disco.
-        emit_logged(&app, SETTINGS_CHANGED, ());
-        match failure {
-            Some(_) => Err(SettingsError::StartFailed),
-            None => Ok(settings.into()),
-        }
-    })
-    .await
-    // Solo falla si el hilo entró en pánico, y no se sabe en qué punto.
-    .unwrap_or(Err(SettingsError::StartFailed))
+/// Aplica un cambio en el orden del ADR 0022. `change` modifica los ajustes leídos del
+/// disco y devuelve `false` si no hay nada que aplicar.
+///
+/// Nunca corre en el hilo principal. El candado hace que los cambios se apliquen de
+/// uno en uno.
+fn apply(
+    app: &AppHandle,
+    change: impl FnOnce(&AppHandle, &mut Settings) -> Result<bool, SettingsError>,
+) -> Result<SettingsPayload, SettingsError> {
+    let state = app.state::<AppState>();
+    let mut runtime = state
+        .runtime()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+
+    let repository = repository(app)?;
+    let mut settings = repository.load().map_err(|e| storage(&e))?;
+    if !change(app, &mut settings)? {
+        return Ok(settings.into());
+    }
+    repository.save(&settings).map_err(|e| storage(&e))?;
+
+    let failure = restart::restart(app, &mut runtime);
+    // También si el dictado no volvió a arrancar: el cambio ya está en el disco.
+    emit_logged(app, SETTINGS_CHANGED, ());
+    match failure {
+        Some(_) => Err(SettingsError::StartFailed),
+        None => Ok(settings.into()),
+    }
 }
 
 /// Pone `value` en `field` e indica si era distinto.

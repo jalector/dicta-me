@@ -67,6 +67,7 @@ const NOTICE_TEXTS: [NoticeName, string][] = [
   ["modelMissing", "Sin dictado: falta el modelo de voz"],
   ["hotkeyUnavailable", "Sin dictado: el atajo no está disponible"],
   ["startFailed", "Sin dictado: no se pudo iniciar"],
+  ["downloadFailed", "No se pudo descargar el modelo. Reintenta en Ajustes"],
 ];
 
 function elapse(ms: number) {
@@ -279,6 +280,22 @@ describe("Pill", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Sin dictado: no se pudo iniciar",
     );
+  });
+
+  it("rf08_model_ready_notice_is_not_an_error", async () => {
+    const { container } = render(<Pill />);
+
+    await notice("modelReady");
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "El modelo está listo. Ya puedes dictar",
+    );
+    const pill = container.querySelector(".pill");
+    expect(pill).toHaveClass("pill-info");
+    expect(pill).not.toHaveClass("pill-error");
+
+    elapse(MESSAGE_MS);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("rf05_already_running_notice_is_not_an_error", async () => {

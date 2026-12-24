@@ -58,6 +58,14 @@ const NOTICE_VIEWS: Record<NoticeName, PillView> = {
   startFailed: { kind: "error", message: "Sin dictado: no se pudo iniciar" },
   // No es un error: la app ya corre y el dictado sigue disponible.
   alreadyRunning: { kind: "info", message: "dicta-me ya está abierto" },
+  modelReady: {
+    kind: "info",
+    message: "El modelo está listo. Ya puedes dictar",
+  },
+  downloadFailed: {
+    kind: "error",
+    message: "No se pudo descargar el modelo. Reintenta en Ajustes",
+  },
 };
 
 export const initialPillState: PillState = { view: HIDDEN, session: "idle" };

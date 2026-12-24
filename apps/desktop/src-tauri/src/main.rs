@@ -4,6 +4,7 @@
 //! Raíz de composición de dicta-me: crea los adaptadores, los inyecta en el núcleo
 //! y registra los comandos y eventos de Tauri.
 
+mod downloads;
 mod events;
 mod history;
 mod hotkey;
@@ -36,6 +37,7 @@ use dicta_core::ports::SettingsRepository;
 use dicta_core::session::{DictationSession, SessionConfig, SessionPorts};
 use tauri::{AppHandle, Manager};
 
+use crate::downloads::Downloads;
 use crate::events::{TauriSessionObserver, level_emitter};
 use crate::hotkey::TauriHotkeyListener;
 use crate::notices::Notice;
@@ -53,6 +55,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
+        .manage(Downloads::new())
         .setup(|app| {
             // Tauri ya creó la ventana de la píldora, oculta, desde `tauri.conf.json`.
             pill::ignore_clicks(app.handle())?;
@@ -66,6 +69,9 @@ fn main() {
             notices::startup_notice,
             history::recent_history,
             history::copy_text,
+            downloads::get_models,
+            downloads::start_download,
+            downloads::cancel_download,
             settings::get_settings,
             settings::set_hotkey,
             settings::set_mode,
