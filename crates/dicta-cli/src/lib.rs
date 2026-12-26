@@ -1,5 +1,6 @@
 //! Lógica de `dicta-cli`: dicta con una `DictationSession` real y mide la latencia
-//! de cada dictado (RNF-01, ADR 0016).
+//! de cada dictado (RNF-01, ADR 0016). `wer` y `corpus` miden la precisión del modelo
+//! preciso (RNF-02, ADR 0027).
 //!
 //! La CLI es una segunda raíz de composición, solo para medir. Usa los adaptadores
 //! reales de voz a texto, micrófono y pegado, y reemplaza el atajo, los ajustes y el
@@ -18,6 +19,9 @@ use dicta_core::ports::{
     SettingsRepository, TextInserter,
 };
 use dicta_core::state::{SessionError, SessionState};
+
+pub mod corpus;
+pub mod wer;
 
 /// Puerta de latencia: la mediana debe ser de 3 s o menos (RNF-01).
 pub const LATENCY_GATE: Duration = Duration::from_secs(3);

@@ -193,6 +193,28 @@ cargo test -p dicta-adapters -- --ignored   # micrófono, escritorio y modelos
 
 `dicta-cli dictate` cuenta 3 segundos para que cambies a la ventana donde quieres el texto (por ejemplo, Bloc de notas), graba 10 s con el micrófono y pega ahí lo que dictaste.
 
+### Precisión
+
+`dicta-cli wer` mide el error de palabras del modelo preciso (RNF-02) con [CHM150](https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr), un corpus de habla espontánea de México de la UNAM, con licencia CC BY-SA 4.0. Baja el archivo a mano, fuera del repositorio. Mide 110 058 240 bytes.
+
+Windows (PowerShell):
+
+```powershell
+$corpus = "$env:USERPROFILE\Downloads\chm150.parquet"
+Invoke-WebRequest https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr/resolve/67d0db9951c388407ea75dda64e83bd533409e26/chm150_asr/train-00000-of-00001.parquet -OutFile $corpus
+cargo run --release -p dicta-cli -- wer --corpus $corpus
+```
+
+macOS:
+
+```bash
+corpus="$HOME/Downloads/chm150.parquet"
+curl -L -o "$corpus" https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr/resolve/67d0db9951c388407ea75dda64e83bd533409e26/chm150_asr/train-00000-of-00001.parquet
+cargo run --release -p dicta-cli -- wer --corpus "$corpus"
+```
+
+El comando comprueba el SHA-256 del archivo (`f4a516b4bb69050897457428907f5df1c04ad89901aa83340ad68b68c05e7fe5`) y necesita el modelo preciso en la carpeta de datos. Tarda unos 15 minutos y termina con código 1 si el error pasa de 15 %. Con `--limit 40` mide una muestra en menos de 2 minutos, sin aplicar el límite.
+
 ## Licencia
 
 dicta-me se publica con licencia [MIT](LICENSE).
