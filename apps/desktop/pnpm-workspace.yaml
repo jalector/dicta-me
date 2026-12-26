@@ -1,0 +1,7 @@
+# Scripts de instalación de las dependencias. WebdriverIO trae estos paquetes, pero las
+# pruebas usan el `msedgedriver` de `e2e/driver.ps1` (ADR 0026), y esbuild funciona sin
+# el suyo. pnpm falla si aparece uno que no esté en la lista.
+allowBuilds:
+  edgedriver: false
+  esbuild: false
+  geckodriver: false
