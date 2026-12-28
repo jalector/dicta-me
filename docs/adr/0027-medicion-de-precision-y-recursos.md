@@ -11,8 +11,6 @@ RNF-02 pedía un error de palabras de 15 % o menos en español conversacional co
 - Con qué audio se mide la precisión, ni qué cuenta como error. Las transcripciones de habla espontánea conservan muletillas y repeticiones que Whisper suele quitar.
 - Cómo se miden la memoria y la CPU.
 
-Este ADR cubre primero la precisión. La parte de recursos se completa en el paso 6 de SPEC 07.
-
 ## Decisión
 
 **Corpus.** CHM150, de la UNAM: habla espontánea del centro de México, grabada con micrófono.
@@ -65,6 +63,18 @@ El margen no cambia nada porque hoy el VAD no se ejecuta: whisper-rs 0.16 llama 
 - El 15 % se fijó sin decir con qué audio. CHM150 es habla espontánea, más difícil que un dictado normal.
 - El 17 % deja lugar para arreglar el VAD, que sube el error a 16.48 %.
 
+**Recursos** (`apps/desktop/e2e/resources.ps1`). `pnpm --dir apps/desktop e2e:resources` abre la copia de prueba (ADR 0026) con el modelo preciso. Suma `dicta-desktop.exe` y todos sus procesos de WebView2:
+
+| Medida | Cómo | Límite | Resultado (2026-12-28) |
+| --- | --- | --- | --- |
+| CPU en reposo | 10 s de espera, y después el promedio de 60 s sin ventanas abiertas | Menos de 2 % de 4 núcleos | 0.07 % |
+| Memoria al dictar | Máximo en 3 dictados seguidos de 10 s, leído cada 100 ms, con los ajustes abiertos | 1 536 MB o menos | 1 320 MB |
+
+- El porcentaje se calcula sobre 4 núcleos, la laptop de RNF-01.
+- La memoria es la privada. No cuenta dos veces lo que comparten los procesos, ni baja cuando Windows recorta la memoria de la app.
+- La app usa 1 114 MB de esos 1 320, y WebView2 el resto. En reposo son 938 y 147 MB.
+- El comando termina con código 1 si alguna medida pasa del límite. También si otra copia de prueba ya está abierta, porque la nueva se cerraría sola.
+
 Se descartan:
 
 - Mantener el 15 %. M5 quedaría abierto hasta tener un modelo mejor.
@@ -75,10 +85,13 @@ Se descartan:
 - Grabaciones de la persona. Quedarían públicas o no se podrían repetir.
 - Transcribir varios audios a la vez. Con 8 hilos en total solo ahorra un 10 % del tiempo.
 - Un script de Python o ffmpeg para leer el corpus. Serían otros requisitos que instalar.
+- Leer los recursos en el Administrador de tareas. Un pico de segundos se pierde.
 
 ## Consecuencias
 
 - La medición tarda unos 18 minutos en la PC de desarrollo y no corre en la CI. Se repite a mano cuando cambian el modelo o los parámetros de whisper.cpp.
+- La medición de recursos tarda unos 90 segundos, y mientras corre no se puede usar el equipo.
+- Quedan unos 216 MB hasta el límite de memoria. Se midió con dictados de 10 s y con el micrófono cambiado por un WAV. La grabación más larga, de 5 minutos, suma unos 58 MB de audio (ADR 0013), más lo que ocupe convertirlo.
 - `dicta-cli` suma `parquet` y `claxon`. La app no los incluye.
 - Las diferencias de escritura cuentan como error aunque la palabra sea la misma, como `okey` y `ok`.
 - Con el modelo preciso, un dictado de 10 s tarda unos 0.3 s más que antes. RNF-01 solo aplica al rápido, que no cambia.
