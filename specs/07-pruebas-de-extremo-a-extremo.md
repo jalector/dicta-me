@@ -1,6 +1,6 @@
 # SPEC 07 — M5 · Pruebas de extremo a extremo
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 03, SPEC 04, SPEC 05, SPEC 06
 > **Fecha:** 2026-12-24
 > **Requerimientos:** RF-01, RF-03, RF-04, RF-05, RF-09, RF-10, RNF-02, RNF-04, RNF-05
