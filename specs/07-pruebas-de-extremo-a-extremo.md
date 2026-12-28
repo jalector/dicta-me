@@ -318,40 +318,40 @@ La persona revisa y hace el merge del PR. Claude no hace merge.
 
 **Precisión (RNF-02):**
 
-- [ ] `dicta-cli wer` con el corpus completo da 17.0 % o menos con la regla `Dictation`.
-- [ ] El ADR 0027 registra el error con las dos reglas y la latencia del modelo preciso.
-- [ ] Con un archivo de corpus distinto, el comando falla y dice que el SHA-256 no coincide.
-- [ ] Los parámetros del modelo rápido no cambian.
+- [x] `dicta-cli wer` con el corpus completo da 17.0 % o menos con la regla `Dictation`.
+- [x] El ADR 0027 registra el error con las dos reglas y la latencia del modelo preciso.
+- [x] Con un archivo de corpus distinto, el comando falla y dice que el SHA-256 no coincide.
+- [x] Los parámetros del modelo rápido no cambian.
 
 **Dictado automático (RF-01, RF-03, RF-04, RF-05, RF-09, RF-10):**
 
-- [ ] `pnpm --dir apps/desktop e2e` pasa tres veces seguidas en la PC de desarrollo.
-- [ ] Las pruebas pasan con el dicta-me de la persona abierto al mismo tiempo.
-- [ ] `settings.json` e `history.json` de la persona no cambian al correr las pruebas.
-- [ ] Si otra ventana está al frente, la prueba falla con un mensaje claro y no pulsa ninguna tecla.
-- [ ] Al terminar no quedan procesos de la copia de prueba, `tauri-driver` ni `msedgedriver`.
-- [ ] El texto que había en el portapapeles sigue ahí al terminar.
+- [x] `pnpm --dir apps/desktop e2e` pasa tres veces seguidas en la PC de desarrollo.
+- [x] Las pruebas pasan con el dicta-me de la persona abierto al mismo tiempo.
+- [x] `settings.json` e `history.json` de la persona no cambian al correr las pruebas.
+- [x] Si otra ventana está al frente, la prueba falla con un mensaje claro y no pulsa ninguna tecla.
+- [x] Al terminar no quedan procesos de la copia de prueba, `tauri-driver` ni `msedgedriver`.
+- [x] El texto que había en el portapapeles sigue ahí al terminar.
 
 **Recursos (RNF-05):**
 
-- [ ] `pnpm --dir apps/desktop e2e:resources` mide menos de 2 % de CPU en reposo.
-- [ ] El mismo comando mide 1 536 MB o menos al dictar con el modelo preciso.
+- [x] `pnpm --dir apps/desktop e2e:resources` mide menos de 2 % de CPU en reposo.
+- [x] El mismo comando mide 1 536 MB o menos al dictar con el modelo preciso.
 
 **Lista manual (RNF-04):**
 
-- [ ] Con el modelo preciso, la frase de 10 segundos aparece en Bloc de notas con una palabra distinta como máximo.
-- [ ] Con el Wi-Fi apagado, la app abre, dicta, cambia un ajuste y copia del historial.
-- [ ] `docs/pruebas-manuales.md` tiene los dos resultados con fecha.
+- [x] Con el modelo preciso, la frase de 10 segundos aparece en Bloc de notas con una palabra distinta como máximo.
+- [x] Con el Wi-Fi apagado, la app abre, dicta, cambia un ajuste y copia del historial.
+- [x] `docs/pruebas-manuales.md` tiene los dos resultados con fecha.
 
 **Código y documentación:**
 
-- [ ] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
-- [ ] `crates/dicta-core/` no cambia.
-- [ ] `cargo tree -p dicta-desktop -e normal` sin la feature `e2e` no incluye `hound`.
-- [ ] El repositorio no contiene audios del corpus.
-- [ ] Las secciones 2, 4, 6.1, 7 y 9 de `docs/especificacion.md`, `CLAUDE.md`, `README.md` y la plantilla de pull request reflejan este spec.
-- [ ] `docs/adr/` contiene los ADR `0026` a `0028`, cada uno con las secciones Contexto, Decisión y Consecuencias.
-- [ ] `ci (windows-latest)`, `ci (macos-latest)` y `latency (windows-latest)` quedan en verde en el PR, que cita RNF-02 y RNF-05.
+- [x] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
+- [x] `crates/dicta-core/` no cambia.
+- [x] `cargo tree -p dicta-desktop -e normal` sin la feature `e2e` no incluye `hound`.
+- [x] El repositorio no contiene audios del corpus.
+- [x] Las secciones 2, 4, 6.1, 7 y 9 de `docs/especificacion.md`, `CLAUDE.md`, `README.md` y la plantilla de pull request reflejan este spec.
+- [x] `docs/adr/` contiene los ADR `0026` a `0028`, cada uno con las secciones Contexto, Decisión y Consecuencias.
+- [x] `ci (windows-latest)`, `ci (macos-latest)` y `latency (windows-latest)` quedan en verde en el PR, que cita RNF-02 y RNF-05.
 
 ## 6. Decisiones
 
