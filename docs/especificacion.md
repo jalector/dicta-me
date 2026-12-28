@@ -81,7 +81,7 @@ Los modelos de voz se descargan del repositorio oficial de modelos de whisper.cp
 | ID | Atributo | Meta medible |
 | --- | --- | --- |
 | RNF-01 | Latencia | Texto insertado en 3 s o menos después de soltar la tecla, para 10 s de audio, con el modelo rápido, en una laptop de 4 núcleos sin GPU. |
-| RNF-02 | Precisión | Error de palabras (WER) de 15 % o menos en español conversacional con el modelo preciso. |
+| RNF-02 | Precisión | Error de palabras (WER) de 17 % o menos en español conversacional con el modelo preciso (ADR 0027). |
 | RNF-03 | Privacidad | El audio solo vive en memoria; nunca se guarda en disco ni sale del equipo. |
 | RNF-04 | Sin conexión | Todo funciona sin internet después de descargar el modelo. La única llamada de red es esa descarga. |
 | RNF-05 | Recursos | 1.5 GB de RAM o menos dictando con el modelo preciso; menos de 2 % de CPU en reposo. |

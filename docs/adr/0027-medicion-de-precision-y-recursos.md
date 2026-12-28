@@ -1,12 +1,12 @@
 # 0027. Medición de precisión y recursos
 
 - Estado: Aceptada
-- Fecha: 2026-12-24
+- Fecha: 2026-12-28
 - Requerimientos: RNF-02, RNF-05
 
 ## Contexto
 
-RNF-02 pide un error de palabras de 15 % o menos en español conversacional con el modelo preciso. RNF-05 pide 1.5 GB de RAM o menos al dictar y menos de 2 % de CPU en reposo. Ninguna de las dos metas se había medido. La especificación no dice:
+RNF-02 pedía un error de palabras de 15 % o menos en español conversacional con el modelo preciso. RNF-05 pide 1.5 GB de RAM o menos al dictar y menos de 2 % de CPU en reposo. Ninguna de las dos metas se había medido. La especificación no dice:
 
 - Con qué audio se mide la precisión, ni qué cuenta como error. Las transcripciones de habla espontánea conservan muletillas y repeticiones que Whisper suele quitar.
 - Cómo se miden la memoria y la CPU.
@@ -38,18 +38,37 @@ La regla se fijó en SPEC 07, antes de la medición oficial. El comando imprime 
 
 - Usa `WhisperTranscriber` directamente, sin la sesión: el atajo, el diccionario y el pegado no cambian el texto que se compara.
 - Transcribe los audios de uno en uno y siempre en el mismo orden. whisper.cpp conserva su generador aleatorio entre un audio y el siguiente, y otro orden podría cambiar el resultado.
-- Con el corpus completo termina con código 1 si el error `Dictation` pasa de 15 %. Con `--limit` mide una muestra repartida por el corpus y no aplica la puerta.
+- Con el corpus completo termina con código 1 si el error `Dictation` pasa de 17 %. Con `--limit` mide una muestra repartida por el corpus y no aplica la puerta.
 
-**Resultado.** Medido el 2026-12-24 en la PC de desarrollo (Ryzen 7 5800X, 8 hilos) con `ggml-small-q5_1.bin`:
+**Resultado.** Medido entre el 2026-12-24 y el 2026-12-26 en la PC de desarrollo (Ryzen 7 5800X, 8 hilos) con `ggml-small-q5_1.bin`. SPEC 07 permitía probar tres ajustes de whisper.cpp:
 
-| Configuración | Error `Dictation` | Error `Strict` | Latencia, 10 s de audio | RNF-02 |
-| --- | --- | --- | --- | --- |
-| Greedy con `best_of` 1 (ADR 0013) | 16.89 % (2 141 de 12 679) | 20.55 % (2 704 de 13 161) | 2.36 s | No cumple |
+| Configuración | Error `Dictation` | Error `Strict` | Latencia, 10 s de audio |
+| --- | --- | --- | --- |
+| Greedy con `best_of` 1 (ADR 0013) | 16.89 % (2 141 de 12 679) | 20.55 % (2 704 de 13 161) | 2.46 s |
+| **Beam search con `beam_size` 5** | **16.03 % (2 033)** | **19.65 % (2 586)** | **2.73 s** |
+| Margen de 200 ms en el VAD | Igual que greedy, en 40 audios | Igual que greedy | 2.50 s |
+| Los dos juntos | Igual que beam search, en 40 audios | Igual que beam search | 2.77 s |
 
-La latencia es la mediana de `dicta-cli bench --no-paste` con el modelo preciso.
+La latencia es la mediana de `dicta-cli bench --no-paste` con el modelo preciso, medida seguida para las cuatro configuraciones. Entre un día y otro varía unas décimas.
+
+El margen no cambia nada porque hoy el VAD no se ejecuta: whisper-rs 0.16 llama a `whisper_full_with_state`, y whisper.cpp solo aplica el VAD en `whisper_full`. El arreglo va en un cambio aparte. Con código desechable que sí lo ejecuta, beam search da:
+
+| VAD funcionando, con beam search | Error `Dictation` | Error `Strict` | Latencia, 10 s de audio |
+| --- | --- | --- | --- |
+| Margen de 30 ms, el de whisper.cpp | 16.48 % (2 089) | 20.12 % (2 648) | 2.99 s |
+| Margen de 200 ms | 16.37 % (2 076) | 20.07 % (2 642) | 3.20 s |
+
+**Parámetros.** El modelo preciso usa beam search con `beam_size` 5. El rápido conserva greedy con `best_of` 1. Esto cambia el ADR 0013 solo para el modelo preciso. `sampling`, en `crates/dicta-adapters/src/whisper.rs`, elige según el nombre del archivo del modelo. Así la app, `wer` y `bench --model` usan los mismos parámetros.
+
+**Meta.** RNF-02 pasa de 15 % a 17 %, con este corpus y la regla `Dictation`. Ningún ajuste llegó a 15 %, y la persona eligió cambiar la meta con estos números:
+
+- El 15 % se fijó sin decir con qué audio. CHM150 es habla espontánea, más difícil que un dictado normal.
+- El 17 % deja lugar para arreglar el VAD, que sube el error a 16.48 %.
 
 Se descartan:
 
+- Mantener el 15 %. M5 quedaría abierto hasta tener un modelo mejor.
+- Un modelo más grande. Podría cumplir, pero aumenta la descarga, la latencia y la memoria, y está fuera del alcance de SPEC 07.
 - Una muestra del corpus. Habría que justificar qué audios se eligieron.
 - CIEMPIESS Test. Es radio, pesa cinco veces más y dio casi el mismo resultado en las mediciones previas.
 - Contar todo como error. Al dictar, quitar una muletilla es una mejora.
@@ -59,7 +78,10 @@ Se descartan:
 
 ## Consecuencias
 
-- La medición tarda unos 15 minutos en la PC de desarrollo y no corre en la CI. Se repite a mano cuando cambian el modelo o los parámetros de whisper.cpp.
+- La medición tarda unos 18 minutos en la PC de desarrollo y no corre en la CI. Se repite a mano cuando cambian el modelo o los parámetros de whisper.cpp.
 - `dicta-cli` suma `parquet` y `claxon`. La app no los incluye.
 - Las diferencias de escritura cuentan como error aunque la palabra sea la misma, como `okey` y `ok`.
+- Con el modelo preciso, un dictado de 10 s tarda unos 0.3 s más que antes. RNF-01 solo aplica al rápido, que no cambia.
+- Un archivo del modelo preciso con otro nombre, pasado con `--model`, usa greedy.
+- El margen sobre la meta es de un punto. Un cambio de modelo, de whisper.cpp o de sus parámetros obliga a medir otra vez.
 - El modelo rápido no se mide como criterio: RNF-02 solo aplica al preciso.

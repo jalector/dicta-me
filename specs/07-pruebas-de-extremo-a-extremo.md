@@ -113,7 +113,7 @@ Los identificadores van en inglés y los comentarios en español. `dicta-core` n
 **Error de palabras** (`wer.rs`):
 
 ```rust
-pub const WER_GATE: f64 = 0.15;
+pub const WER_GATE: f64 = 0.17;
 
 pub enum WerRule { Strict, Dictation }
 pub struct WerCount { pub errors: usize, pub words: usize } // palabras de la referencia
@@ -143,7 +143,7 @@ cargo run --release -p dicta-cli -- wer --corpus <archivo.parquet> [--limit 40]
 
 - Usa el modelo preciso de la carpeta de datos. `--model`, `--vad-model` y `--threads` funcionan como en `bench`.
 - Imprime el error con las dos reglas, el número de palabras y los cinco audios con más error.
-- Con el corpus completo, termina con código 1 si el error `Dictation` pasa de 15.0 %. Tarda unos 15 minutos en la PC de desarrollo.
+- Con el corpus completo, termina con código 1 si el error `Dictation` pasa de 17.0 %. Tarda unos 18 minutos en la PC de desarrollo.
 - `--limit` toma audios repartidos por todo el corpus, para una prueba rápida. No aplica la puerta.
 
 **Ajustes permitidos en el paso 2,** solo para el modelo preciso:
@@ -263,6 +263,7 @@ Al final de cada paso, después de `pnpm --dir apps/desktop build`, pasan estos 
    - Dejar el primero que cumpla. El modelo rápido conserva sus parámetros.
    - Registrar en el ADR 0027 el error y la latencia de cada intento. La latencia sale de `bench --model` con el modelo preciso.
    - Si ninguno cumple, el trabajo se detiene aquí y la persona decide con esos números.
+   - **Resultado (2026-12-28):** ninguno llegó a 15 %. El mejor, beam search, dio 16.03 %. La persona eligió usarlo y subir la meta de RNF-02 a 17 %.
 
    Prueba en `crates/dicta-adapters/tests/whisper.rs`, si cambia el código: `rnf02_only_the_accurate_model_uses_the_new_parameters`.
 
@@ -317,7 +318,7 @@ La persona revisa y hace el merge del PR. Claude no hace merge.
 
 **Precisión (RNF-02):**
 
-- [ ] `dicta-cli wer` con el corpus completo da 15.0 % o menos con la regla `Dictation`.
+- [ ] `dicta-cli wer` con el corpus completo da 17.0 % o menos con la regla `Dictation`.
 - [ ] El ADR 0027 registra el error con las dos reglas y la latencia del modelo preciso.
 - [ ] Con un archivo de corpus distinto, el comando falla y dice que el SHA-256 no coincide.
 - [ ] Los parámetros del modelo rápido no cambian.
@@ -370,6 +371,7 @@ La persona revisa y hace el merge del PR. Claude no hace merge.
 - **No:** contar todo, ni usar grabaciones de la persona.
 - **Sí:** si no se llega a 15 %, ajustar whisper.cpp y volver a medir. Si no basta, decide la persona.
 - **No:** bajar la meta sin intentarlo, ni bloquear M5 hasta cambiar de modelo.
+- **Sí:** beam search en el modelo preciso y una meta de 17 %, después de medir los tres ajustes (2026-12-28). El 15 % se fijó sin decir con qué audio.
 - **Sí:** probar a mano solo en Bloc de notas. Word, Chrome y Slack salen del criterio del MVP.
 - **No:** dejar esas tres apps pendientes para M6.
 - **Sí:** un script mide los recursos.

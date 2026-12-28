@@ -39,21 +39,21 @@ fn rnf02_counts_changed_missing_and_extra_words() {
     // El total divide todos los errores entre todas las palabras: no promedia audios.
     let total: WerCount = [
         WerCount {
-            errors: 3,
-            words: 10,
+            errors: 17,
+            words: 50,
         },
         WerCount {
             errors: 0,
-            words: 10,
+            words: 50,
         },
     ]
     .into_iter()
     .sum();
-    assert_eq!(total.rate(), 0.15);
+    assert_eq!(total.rate(), 0.17);
     assert!(total.passes());
     assert!(
         !WerCount {
-            errors: 151,
+            errors: 171,
             words: 1_000
         }
         .passes()

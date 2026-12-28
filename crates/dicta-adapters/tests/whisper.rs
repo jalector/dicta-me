@@ -4,11 +4,12 @@ use std::path::{Path, PathBuf};
 
 use dicta_adapters::models::{VAD_MODEL, default_data_dir, models_dir, voice_model};
 use dicta_adapters::whisper::{
-    Segment, WhisperConfig, WhisperTranscriber, default_threads, keep_confident,
+    Segment, WhisperConfig, WhisperTranscriber, default_threads, keep_confident, sampling,
 };
 use dicta_core::error::CoreError;
 use dicta_core::model::{AudioBuffer, Language, ModelChoice};
 use dicta_core::ports::Transcriber;
+use whisper_rs::SamplingStrategy;
 
 fn segment(text: &str, no_speech_prob: f32) -> Segment {
     Segment {
@@ -71,6 +72,21 @@ fn rf03_default_threads_between_1_and_8() {
     let threads = default_threads();
 
     assert!((1..=8).contains(&threads), "hilos: {threads}");
+}
+
+#[test]
+fn rnf02_only_the_accurate_model_uses_the_new_parameters() {
+    let models = Path::new("models");
+    let sampling_of = |choice| sampling(&models.join(voice_model(choice).name));
+
+    assert!(matches!(
+        sampling_of(ModelChoice::Accurate),
+        SamplingStrategy::BeamSearch { beam_size: 5, .. }
+    ));
+    assert!(matches!(
+        sampling_of(ModelChoice::Fast),
+        SamplingStrategy::Greedy { best_of: 1 }
+    ));
 }
 
 #[test]

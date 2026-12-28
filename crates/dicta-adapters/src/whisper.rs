@@ -3,15 +3,18 @@
 //! Solo CPU: whisper-rs se compila sin las features de GPU. El VAD Silero de
 //! whisper.cpp quita los silencios antes de transcribir (ADR 0013).
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use dicta_core::error::CoreError;
-use dicta_core::model::{AudioBuffer, Language, Transcript};
+use dicta_core::model::{AudioBuffer, Language, ModelChoice, Transcript};
 use dicta_core::ports::Transcriber;
 use whisper_rs::{
     FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState,
 };
+
+use crate::models::voice_model;
 
 /// Rutas de los modelos y número de hilos de whisper.cpp.
 #[derive(Debug, Clone)]
@@ -32,6 +35,7 @@ pub struct WhisperTranscriber {
     state: Mutex<WhisperState>,
     vad_model: String,
     threads: i32,
+    sampling: SamplingStrategy,
 }
 
 impl WhisperTranscriber {
@@ -55,6 +59,7 @@ impl WhisperTranscriber {
             state: Mutex::new(state),
             vad_model,
             threads: i32::try_from(config.threads.max(1)).unwrap_or(1),
+            sampling: sampling(&config.model),
         })
     }
 }
@@ -66,7 +71,7 @@ impl Transcriber for WhisperTranscriber {
         language: Language,
         initial_prompt: Option<&str>,
     ) -> Result<Transcript, CoreError> {
-        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        let mut params = FullParams::new(self.sampling.clone());
         params.set_n_threads(self.threads);
         params.set_language(Some(language_code(language)));
         params.set_translate(false);
@@ -163,6 +168,23 @@ pub fn keep_confident(segments: &[Segment]) -> String {
         .filter(|t| !t.is_empty() && !is_annotation(t) && !is_hallucination(t))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Cómo elige whisper.cpp cada palabra, según el archivo del modelo de voz (ADR 0027).
+///
+/// El modelo preciso usa beam search: se equivoca menos y tarda un poco más. Cualquier
+/// otro usa la búsqueda greedy, que cuida la latencia del rápido (RNF-01).
+pub fn sampling(model: &Path) -> SamplingStrategy {
+    let accurate = voice_model(ModelChoice::Accurate).name;
+    if model.file_name() == Some(OsStr::new(accurate)) {
+        SamplingStrategy::BeamSearch {
+            beam_size: 5,
+            // whisper.cpp no la usa; -1.0 es su valor por defecto.
+            patience: -1.0,
+        }
+    } else {
+        SamplingStrategy::Greedy { best_of: 1 }
+    }
 }
 
 /// Hilos para whisper.cpp: los núcleos disponibles, de 1 a 8. Con más de 8 casi no

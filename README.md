@@ -213,7 +213,7 @@ curl -L -o "$corpus" https://huggingface.co/datasets/carlosdanielhernandezmena/c
 cargo run --release -p dicta-cli -- wer --corpus "$corpus"
 ```
 
-El comando comprueba el SHA-256 del archivo (`f4a516b4bb69050897457428907f5df1c04ad89901aa83340ad68b68c05e7fe5`) y necesita el modelo preciso en la carpeta de datos. Tarda unos 15 minutos y termina con código 1 si el error pasa de 15 %. Con `--limit 40` mide una muestra en menos de 2 minutos, sin aplicar el límite.
+El comando comprueba el SHA-256 del archivo (`f4a516b4bb69050897457428907f5df1c04ad89901aa83340ad68b68c05e7fe5`) y necesita el modelo preciso en la carpeta de datos. Tarda unos 18 minutos y termina con código 1 si el error pasa de 17 %. Con `--limit 40` mide una muestra en unos 2 minutos, sin aplicar el límite.
 
 ## Licencia
 

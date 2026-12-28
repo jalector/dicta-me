@@ -4,8 +4,8 @@
 
 use std::iter::Sum;
 
-/// Puerta de precisión: 15 % de error o menos con la regla [`WerRule::Dictation`].
-pub const WER_GATE: f64 = 0.15;
+/// Puerta de precisión: 17 % de error o menos con la regla [`WerRule::Dictation`].
+pub const WER_GATE: f64 = 0.17;
 
 /// Qué diferencias cuentan como error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,12 +27,12 @@ pub struct WerCount {
 }
 
 impl WerCount {
-    /// Errores entre palabras: 0.15 es 15 %. Puede pasar de 1 si sobran palabras.
+    /// Errores entre palabras: 0.17 es 17 %. Puede pasar de 1 si sobran palabras.
     pub fn rate(&self) -> f64 {
         self.errors as f64 / self.words.max(1) as f64
     }
 
-    /// `true` si el error es de 15 % o menos.
+    /// `true` si el error es de 17 % o menos.
     pub fn passes(&self) -> bool {
         self.rate() <= WER_GATE
     }
