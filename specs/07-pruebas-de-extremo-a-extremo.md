@@ -218,7 +218,7 @@ impl AudioSource for WavAudioSource { /* … */ }
 
 | Prueba | Pasos | Pasa si |
 | --- | --- | --- |
-| Bloc de notas | Dictar con el micrófono y el modelo rápido la frase de abajo | El texto aparece en el cursor y tiene como máximo una palabra distinta |
+| Bloc de notas | Dictar con el micrófono y el modelo preciso la frase de abajo | El texto aparece en el cursor y tiene como máximo una palabra distinta |
 | Sin Wi-Fi | Apagar el Wi-Fi, abrir la app, dictar en Bloc de notas, cambiar un ajuste y copiar del historial | Todo funciona y no aparece ningún error |
 
 Frase, de unos 10 segundos:
@@ -339,7 +339,7 @@ La persona revisa y hace el merge del PR. Claude no hace merge.
 
 **Lista manual (RNF-04):**
 
-- [ ] La frase de 10 segundos aparece en Bloc de notas con una palabra distinta como máximo.
+- [ ] Con el modelo preciso, la frase de 10 segundos aparece en Bloc de notas con una palabra distinta como máximo.
 - [ ] Con el Wi-Fi apagado, la app abre, dicta, cambia un ajuste y copia del historial.
 - [ ] `docs/pruebas-manuales.md` tiene los dos resultados con fecha.
 
@@ -374,6 +374,7 @@ La persona revisa y hace el merge del PR. Claude no hace merge.
 - **Sí:** beam search en el modelo preciso y una meta de 17 %, después de medir los tres ajustes (2026-12-28). El 15 % se fijó sin decir con qué audio.
 - **Sí:** probar a mano solo en Bloc de notas. Word, Chrome y Slack salen del criterio del MVP.
 - **No:** dejar esas tres apps pendientes para M6.
+- **Sí:** hacer esa prueba con el modelo preciso, el mismo de RNF-02 (2026-12-28). El plan decía el rápido, y solo pasó 1 de 4 intentos.
 - **Sí:** un script mide los recursos.
 - **No:** anotarlos a mano desde el Administrador de tareas, donde un pico de segundos se pierde.
 
