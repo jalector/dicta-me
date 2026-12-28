@@ -51,6 +51,12 @@ Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Ins
    cargo install --locked cargo-llvm-cov --version 0.9.4
    ```
 
+9. tauri-driver, solo para las pruebas de extremo a extremo:
+
+   ```bash
+   cargo install --locked tauri-driver --version 2.2.0
+   ```
+
 ### macOS
 
 1. Xcode Command Line Tools:
@@ -183,6 +189,11 @@ pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev
 pnpm --dir apps/desktop tauri build
 
+# Pruebas de extremo a extremo y recursos (desde la raíz; solo Windows)
+pnpm --dir apps/desktop e2e:build
+pnpm --dir apps/desktop e2e
+pnpm --dir apps/desktop e2e:resources
+
 # CLI de medición (desde la raíz; necesita los modelos, ver "Modelos" en el README)
 cargo run --release -p dicta-cli -- bench --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav --no-paste
 cargo run --release -p dicta-cli -- dictate
@@ -192,6 +203,45 @@ cargo test -p dicta-adapters -- --ignored   # micrófono, escritorio y modelos
 `dicta-cli bench` dicta el audio fijo 5 veces, después de una corrida de calentamiento, e imprime la latencia de cada fase. Termina con código 1 si la mediana pasa de 3 s (RNF-01). `--no-paste` evita pegar el texto en la terminal.
 
 `dicta-cli dictate` cuenta 3 segundos para que cambies a la ventana donde quieres el texto (por ejemplo, Bloc de notas), graba 10 s con el micrófono y pega ahí lo que dictaste.
+
+### Precisión
+
+`dicta-cli wer` mide el error de palabras del modelo preciso (RNF-02) con [CHM150](https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr), un corpus de habla espontánea de México de la UNAM, con licencia CC BY-SA 4.0. Baja el archivo a mano, fuera del repositorio. Mide 110 058 240 bytes.
+
+Windows (PowerShell):
+
+```powershell
+$corpus = "$env:USERPROFILE\Downloads\chm150.parquet"
+Invoke-WebRequest https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr/resolve/67d0db9951c388407ea75dda64e83bd533409e26/chm150_asr/train-00000-of-00001.parquet -OutFile $corpus
+cargo run --release -p dicta-cli -- wer --corpus $corpus
+```
+
+macOS:
+
+```bash
+corpus="$HOME/Downloads/chm150.parquet"
+curl -L -o "$corpus" https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr/resolve/67d0db9951c388407ea75dda64e83bd533409e26/chm150_asr/train-00000-of-00001.parquet
+cargo run --release -p dicta-cli -- wer --corpus "$corpus"
+```
+
+El comando comprueba el SHA-256 del archivo (`f4a516b4bb69050897457428907f5df1c04ad89901aa83340ad68b68c05e7fe5`) y necesita el modelo preciso en la carpeta de datos. Tarda unos 18 minutos y termina con código 1 si el error pasa de 17 %. Con `--limit 40` mide una muestra en unos 2 minutos, sin aplicar el límite.
+
+### Pruebas de extremo a extremo
+
+Solo en Windows. Abren la app, pulsan el atajo con teclas reales y comprueban que el texto llegue al cursor, a la píldora y al historial. Usan una copia de prueba con su propia carpeta de datos, así que tus ajustes y tu historial no cambian (ADR 0026).
+
+1. `e2e:build` compila la copia de prueba en `target/release/dicta-desktop.exe`.
+2. `e2e` corre las pruebas en unos 20 segundos. La primera vez baja el driver que corresponde a tu versión de WebView2.
+3. `e2e:resources` mide la memoria y la CPU con el modelo preciso, en unos 90 segundos. Termina con código 1 si pasan de RNF-05.
+
+Ten en cuenta:
+
+- **No uses el teclado ni el ratón mientras corren.** Si otra ventana queda al frente, la prueba falla sin pulsar nada.
+- **El portapapeles solo conserva texto.** Si tenías copiada una imagen o unos archivos, se pierden.
+- **La copia de prueba no sirve para dictar.** Se ve igual que la app normal y queda en la misma ruta, pero ignora el micrófono y siempre escribe el mismo texto. Para volver a la normal, corre `pnpm --dir apps/desktop tauri build --no-bundle`.
+- Los modelos se copian de la carpeta de datos de la app normal. Descarga antes el que haga falta en **Ajustes → Modelo**.
+
+La lista de pruebas a mano está en [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md).
 
 ## Licencia
 

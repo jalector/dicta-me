@@ -4,3 +4,6 @@ target/
 # Interfaz
 node_modules/
 dist/
+
+# Drivers de las pruebas de extremo a extremo
+apps/desktop/e2e/.cache/

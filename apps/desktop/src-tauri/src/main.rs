@@ -5,6 +5,8 @@
 //! y registra los comandos y eventos de Tauri.
 
 mod downloads;
+#[cfg(feature = "e2e")]
+mod e2e;
 mod events;
 mod history;
 mod hotkey;
@@ -26,7 +28,6 @@ use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::thread;
 
-use dicta_adapters::audio::CpalAudioSource;
 use dicta_adapters::clipboard::system_inserter;
 use dicta_adapters::download;
 use dicta_adapters::models::{ModelFile, VAD_MODEL, missing_files, models_dir, voice_model};
@@ -36,12 +37,12 @@ use dicta_adapters::whisper::{
 };
 use dicta_core::error::CoreError;
 use dicta_core::model::ModelChoice;
-use dicta_core::ports::SettingsRepository;
+use dicta_core::ports::{AudioSource, SettingsRepository};
 use dicta_core::session::{DictationSession, SessionConfig, SessionPorts};
 use tauri::{AppHandle, Manager, WindowEvent};
 
 use crate::downloads::Downloads;
-use crate::events::{AUDIO_LEVEL, TauriSessionObserver, level_emitter};
+use crate::events::TauriSessionObserver;
 use crate::hotkey::TauriHotkeyListener;
 use crate::mic_test::MicTest;
 use crate::notices::Notice;
@@ -230,11 +231,7 @@ fn start_dictation(
 
     DictationSession::start(
         SessionPorts {
-            // El nivel de audio alimenta la onda de la píldora (ADR 0018).
-            audio: Box::new(
-                CpalAudioSource::new(settings.microphone)
-                    .with_level(level_emitter(app.clone(), AUDIO_LEVEL)),
-            ),
+            audio: audio_source(app, settings.microphone, &data_dir),
             transcriber: Box::new(transcriber),
             inserter: Box::new(system_inserter()),
             hotkeys: Box::new(TauriHotkeyListener::new(app.clone())),
@@ -246,6 +243,30 @@ fn start_dictation(
     )
     // Un atajo que no se pudo registrar se distingue del resto de fallos.
     .map_err(StartError::from)
+}
+
+/// Micrófono de los ajustes. Su nivel alimenta la onda de la píldora (ADR 0018).
+#[cfg(not(feature = "e2e"))]
+fn audio_source(
+    app: &AppHandle,
+    microphone: Option<String>,
+    _data_dir: &Path,
+) -> Box<dyn AudioSource> {
+    use crate::events::{AUDIO_LEVEL, level_emitter};
+    use dicta_adapters::audio::CpalAudioSource;
+
+    Box::new(CpalAudioSource::new(microphone).with_level(level_emitter(app.clone(), AUDIO_LEVEL)))
+}
+
+/// El WAV de la carpeta de datos, en lugar del micrófono. Es lo único que cambia en la
+/// copia de prueba (ADR 0026).
+#[cfg(feature = "e2e")]
+fn audio_source(
+    _app: &AppHandle,
+    _microphone: Option<String>,
+    data_dir: &Path,
+) -> Box<dyn AudioSource> {
+    Box::new(e2e::WavAudioSource::new(data_dir))
 }
 
 /// Devuelve el modelo de `loaded` si es el elegido. Si no, suelta el anterior antes de

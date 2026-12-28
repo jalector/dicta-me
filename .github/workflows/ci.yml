@@ -73,6 +73,11 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # Las pruebas de extremo a extremo no corren aquí, pero su código debe compilar
+      # (ADR 0026).
+      - name: Clippy de la copia de prueba (feature e2e)
+        run: cargo clippy -p dicta-desktop --all-targets --features e2e -- -D warnings
+
       - name: Pruebas de Rust
         run: cargo test --workspace
 

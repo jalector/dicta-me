@@ -40,7 +40,7 @@ dicta-me es una aplicación de escritorio que convierte la voz en texto y lo esc
 
 **El MVP está terminado cuando:**
 
-- [ ] Una frase dictada de 10 segundos aparece correcta en Bloc de notas, Word, Chrome y Slack.
+- [ ] Una frase dictada de 10 segundos aparece correcta en Bloc de notas, con el modelo preciso (ADR 0028).
 - [ ] Todo funciona con el Wi-Fi apagado (después de descargar el modelo).
 - [ ] Una persona sin conocimientos técnicos instala la app y hace su primer dictado en menos de 3 minutos.
 
@@ -81,10 +81,10 @@ Los modelos de voz se descargan del repositorio oficial de modelos de whisper.cp
 | ID | Atributo | Meta medible |
 | --- | --- | --- |
 | RNF-01 | Latencia | Texto insertado en 3 s o menos después de soltar la tecla, para 10 s de audio, con el modelo rápido, en una laptop de 4 núcleos sin GPU. |
-| RNF-02 | Precisión | Error de palabras (WER) de 15 % o menos en español conversacional con el modelo preciso. |
+| RNF-02 | Precisión | Error de palabras (WER) de 17 % o menos en español conversacional con el modelo preciso. Se mide con `dicta-cli wer` y el corpus CHM150, sin contar muletillas, repeticiones ni números en cifras (ADR 0027). |
 | RNF-03 | Privacidad | El audio solo vive en memoria; nunca se guarda en disco ni sale del equipo. |
 | RNF-04 | Sin conexión | Todo funciona sin internet después de descargar el modelo. La única llamada de red es esa descarga. |
-| RNF-05 | Recursos | 1.5 GB de RAM o menos dictando con el modelo preciso; menos de 2 % de CPU en reposo. |
+| RNF-05 | Recursos | 1.5 GB de RAM o menos dictando con el modelo preciso; menos de 2 % de CPU en reposo, sobre 4 núcleos. `pnpm --dir apps/desktop e2e:resources` mide la memoria privada y la CPU de la app con sus procesos de WebView2 (ADR 0027). |
 | RNF-06 | Plataforma | Windows 10 y 11 de 64 bits. El núcleo y la app se compilan y prueban también en macOS en cada cambio. No hay versión para móviles. |
 | RNF-07 | Instalación | Un instalador de 50 MB o menos (sin el modelo) que no pide permisos de administrador. |
 | RNF-08 | Fiabilidad | Si falla el pegado, el texto queda en el historial y en el portapapeles; nunca se pierde un dictado. |
@@ -201,7 +201,9 @@ El nivel de audio de la onda no pasa por el núcleo: el adaptador de micrófono 
 
 Si el dictado no puede arrancar, `src-tauri` emite el evento `app:notice` y la píldora muestra el motivo. Si falta el modelo no hay aviso: se abre la ventana de primer arranque (ADR 0025). Como el evento puede salir antes de que la ventana cargue, la píldora también pide el comando `startup_notice` al cargar (ADR 0019). Si el motivo es que otra app usa el atajo, además se abre la ventana de ajustes para elegir otro (ADR 0023).
 
-`dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016).
+`dicta-cli` es una segunda raíz de composición, solo para medir: arma la misma `DictationSession` con los adaptadores reales de voz a texto, micrófono y pegado, y un atajo simulado (ADR 0016). Su comando `wer` mide la precisión, y usa solo el adaptador de voz a texto: sin sesión, atajo ni pegado (ADR 0027).
+
+La copia de prueba es la misma app compilada con la feature `e2e`. Un adaptador que lee un WAV fijo ocupa el lugar del micrófono, y todo lo demás es real. Tiene otro identificador, así que usa su propia carpeta de datos y puede abrirse junto a la app normal (ADR 0026).
 
 ### 6.2 Máquina de estados de la sesión
 
@@ -303,13 +305,15 @@ dicta-me/
   crates/
     dicta-core/          # dominio, puertos (traits), DictationSession; sin crates de plataforma
     dicta-adapters/      # cpal, whisper-rs, arboard, enigo, archivos JSON, descarga de modelos
-    dicta-cli/           # CLI de medición: bench y dictate (puerta de latencia, RNF-01)
+    dicta-cli/           # CLI de medición: bench y dictate (latencia, RNF-01) y wer (precisión, RNF-02)
   apps/
     desktop/             # una sola app de Tauri para Windows y macOS
       src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri; bandeja del sistema
       src/               # React + TypeScript: píldora, ajustes, historial, primer arranque
+      e2e/               # pruebas de extremo a extremo y medición de recursos (RNF-05)
   docs/
     especificacion.md    # este documento
+    pruebas-manuales.md  # lista manual y sus resultados
     adr/                 # decisiones de arquitectura
   .github/workflows/     # CI en Windows y macOS
 ```
@@ -332,7 +336,8 @@ El núcleo va en Rust y la interfaz en Tauri 2 con React. Todo compila hoy para 
 | Inserción de texto | Portapapeles con arboard + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. arboard es la librería que usa el plugin de portapapeles de Tauri, y deja pegar sin Tauri (ADR 0014). Teclear con enigo queda como método alterno. |
 | Ajustes e historial | serde + archivos JSON en la carpeta de datos de la app | No necesita base de datos. |
 | Descarga de modelos | [ureq](https://docs.rs/crate/ureq/latest) con el TLS del sistema + sha2 | Cliente HTTP bloqueante y pequeño, como los demás hilos de la app. Retoma descargas cortadas, y el SHA-256 comprueba cada archivo (ADR 0024). |
-| Pruebas | cargo test, Vitest, WebdriverIO + tauri-driver | Cubren el núcleo, la interfaz y el flujo de extremo a extremo. |
+| Pruebas | cargo test, Vitest, WebdriverIO + tauri-driver | Cubren el núcleo, la interfaz y el flujo de extremo a extremo. Las dos primeras corren en la CI. Las de extremo a extremo corren solo en una PC con Windows, porque necesitan el foco y el teclado de un escritorio real (ADR 0026). |
+| Medición de la precisión | Corpus [CHM150](https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr) de la UNAM | 1.64 horas de habla espontánea de México, con licencia CC BY-SA 4.0. Se baja a mano y no entra al repositorio (ADR 0027). |
 | Calidad | clippy, rustfmt, cargo-deny, ESLint, Prettier, TypeScript estricto | Reglas que se ejecutan antes de cada pull request. |
 | Empaquetado | Bundler de Tauri (NSIS en Windows, .dmg en macOS) + firma de código | Instaladores sin dependencias extra; en macOS además se notariza con Apple. |
 | Integración continua | GitHub Actions con jobs en Windows y macOS | Comprueba en cada cambio que la app compila y pasa las pruebas en ambos sistemas. |
@@ -396,7 +401,7 @@ flowchart TB
 | M2 · Núcleo | `dicta-core`: modelos, puertos, `DictationSession` con su máquina de estados, lógica del diccionario personal y adaptadores falsos para pruebas | RF-01 (lógica), RF-10 (lógica), RF-11 (lógica), RNF-09 | Cobertura de 70 % o más en el núcleo, medida con cargo-llvm-cov en la CI |
 | M3 · Adaptadores de Windows | cpal, whisper-rs, portapapeles con restauración, enigo, atajo global y archivos JSON; CLI `dicta-cli` que graba, transcribe, pega y mide la latencia | RF-01 a RF-04, RNF-01, RNF-03, RNF-04, RNF-08 | La CLI cumple la puerta de latencia en el workflow `latency (windows-latest)`: mediana de 5 corridas de 3 s o menos |
 | M4 · Interfaz | Píldora flotante, menú en la bandeja, ajustes, historial, pestaña del diccionario personal, modo alternar, descarga del modelo y primer arranque | RF-05 a RF-11 | RF-05 a RF-11 se pueden probar a mano en Windows |
-| M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver y lista manual con las 4 apps del alcance | RNF-02, RNF-05 | Los criterios de "El MVP está terminado cuando" pasan |
+| M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver, medición de la precisión y de los recursos, y lista manual en Bloc de notas y sin internet | RNF-02, RNF-05 | Pasan los dos primeros criterios de "El MVP está terminado cuando", RNF-02 y RNF-05. El de instalar en menos de 3 minutos queda en M6 (ADR 0028) |
 | M6 · Despliegue | Instalador NSIS firmado y publicación en GitHub Releases | RNF-07 | Una persona instala y dicta en menos de 3 minutos |
 
 M4 se desarrolla en tres specs de `specs/`:

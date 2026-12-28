@@ -8,7 +8,7 @@ La especificación completa está en `docs/especificacion.md` y es la fuente de 
 
 - Núcleo: Rust, crate `crates/dicta-core` (dominio, puertos y máquina de estados).
 - Adaptadores: `crates/dicta-adapters` (cpal, whisper-rs/whisper.cpp, portapapeles con arboard, enigo, archivos JSON y descarga de modelos con ureq) y `apps/desktop/src-tauri` (atajo global, comandos, eventos, bandeja y ventana de la píldora).
-- CLI de medición: `crates/dicta-cli`, una segunda raíz de composición que dicta con los adaptadores reales y mide la latencia (RNF-01).
+- CLI de medición: `crates/dicta-cli`, una segunda raíz de composición que dicta con los adaptadores reales y mide la latencia (RNF-01) y la precisión (RNF-02).
 - Interfaz: Tauri 2 + React + TypeScript con Vite, en `apps/desktop/src`. Gestor de paquetes: pnpm.
 - Pruebas: cargo test, Vitest, WebdriverIO + tauri-driver.
 
@@ -70,9 +70,17 @@ pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev
 pnpm --dir apps/desktop tauri build
 
+# Pruebas de extremo a extremo y recursos (desde la raíz; solo Windows, ADR 0026)
+cargo install --locked tauri-driver --version 2.2.0   # una sola vez
+pnpm --dir apps/desktop e2e:build       # deja la copia de prueba en target/release; ignora el micrófono
+pnpm --dir apps/desktop e2e             # pulsa teclas reales: nadie debe usar el equipo
+pnpm --dir apps/desktop e2e:resources   # memoria y CPU con el modelo preciso (RNF-05)
+pnpm --dir apps/desktop tauri build --no-bundle   # al terminar, vuelve a dejar la app normal
+
 # CLI de medición (desde la raíz; necesita los modelos, ver "Modelos" en el README)
 cargo run --release -p dicta-cli -- bench --audio crates/dicta-adapters/tests/fixtures/quijote-10s.wav --no-paste
 cargo run --release -p dicta-cli -- dictate
+cargo run --release -p dicta-cli -- wer --corpus <chm150.parquet>   # precisión, unos 18 minutos (RNF-02)
 cargo test -p dicta-adapters -- --ignored   # micrófono, escritorio y modelos
 ```
 

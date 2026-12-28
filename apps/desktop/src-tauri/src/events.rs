@@ -23,6 +23,7 @@ pub const STATE_CHANGED: &str = "session:state-changed";
 /// La sesión guardó un texto en el historial. Payload: [`HistoryPayload`].
 pub const HISTORY_ADDED: &str = "session:history-added";
 /// Nivel del micrófono, 20 veces por segundo mientras graba. Payload: [`LevelPayload`].
+#[cfg(not(feature = "e2e"))]
 pub const AUDIO_LEVEL: &str = "audio:level";
 
 /// Payload de los eventos de nivel: el nivel de 0.0 a 1.0. Nunca lleva audio (RNF-03).

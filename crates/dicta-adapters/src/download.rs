@@ -172,7 +172,8 @@ fn agent() -> Agent {
         .new_agent()
 }
 
-fn has_sha256(path: &Path, expected: &str) -> io::Result<bool> {
+/// Compara el SHA-256 de cualquier archivo con `expected`, en hexadecimal y minúsculas.
+pub fn has_sha256(path: &Path, expected: &str) -> io::Result<bool> {
     let mut input = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0; BUFFER_SIZE];

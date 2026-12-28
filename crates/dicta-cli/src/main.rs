@@ -2,6 +2,7 @@
 //!
 //! - `bench` dicta un WAV fijo varias veces y comprueba la puerta de latencia.
 //! - `dictate` graba con el micrófono real y pega en la ventana activa.
+//! - `wer` mide el error de palabras del modelo preciso con un corpus (ADR 0027).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -12,22 +13,25 @@ use std::time::{Duration, Instant};
 use clap::{Args, Parser, Subcommand};
 use dicta_adapters::audio::CpalAudioSource;
 use dicta_adapters::clipboard::system_inserter;
+use dicta_adapters::download::has_sha256;
 use dicta_adapters::models::{VAD_MODEL, default_data_dir, models_dir, voice_model};
 use dicta_adapters::whisper::{WhisperConfig, WhisperTranscriber, default_threads};
+use dicta_cli::corpus::{CORPUS_SHA256, CorpusAudio, join_clips, read_clips, spread};
+use dicta_cli::wer::{WER_GATE, WerCount, WerRule, count_errors};
 use dicta_cli::{
     ChannelObserver, DefaultSettings, FixedAudioSource, HotkeyTrigger, MemoryHistory, NoPaste,
     Phases, RunResult, TimedEvent, contains_expected, format_markdown, format_table, gate_passes,
     median, read_wav_file, run_once, simulated_hotkey,
 };
-use dicta_core::model::ModelChoice;
-use dicta_core::ports::{AudioSource, TextInserter};
+use dicta_core::model::{AudioBuffer, Language, ModelChoice};
+use dicta_core::ports::{AudioSource, TextInserter, Transcriber};
 use dicta_core::session::{DictationSession, SessionConfig, SessionPorts};
 
 #[derive(Parser)]
 #[command(
     name = "dicta-cli",
     version,
-    about = "Dicta con los adaptadores reales de dicta-me y mide la latencia (RNF-01)."
+    about = "Dicta con los adaptadores reales de dicta-me, y mide la latencia (RNF-01) y la precisión (RNF-02)."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -40,11 +44,14 @@ enum Command {
     Bench(BenchArgs),
     /// Graba con el micrófono y pega el texto en la ventana activa.
     Dictate(DictateArgs),
+    /// Mide el error de palabras del modelo preciso con el corpus CHM150.
+    Wer(WerArgs),
 }
 
 #[derive(Args)]
 struct ModelArgs {
-    /// Modelo de voz. Por defecto, el modelo rápido de la carpeta de datos.
+    /// Modelo de voz. Por defecto, el de la carpeta de datos: el preciso en `wer` y el
+    /// rápido en los demás comandos.
     #[arg(long)]
     model: Option<PathBuf>,
     /// Modelo del VAD. Por defecto, el de la carpeta de datos.
@@ -88,10 +95,23 @@ struct DictateArgs {
     models: ModelArgs,
 }
 
+#[derive(Args)]
+struct WerArgs {
+    /// Archivo .parquet del corpus CHM150. El README dice cómo bajarlo.
+    #[arg(long)]
+    corpus: PathBuf,
+    /// Mide solo esta cantidad de audios, repartidos por el corpus. No aplica la puerta.
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
+    limit: Option<u32>,
+    #[command(flatten)]
+    models: ModelArgs,
+}
+
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Bench(args) => bench(args),
         Command::Dictate(args) => dictate(args),
+        Command::Wer(args) => wer(args),
     };
     match result {
         Ok(code) => code,
@@ -110,11 +130,9 @@ struct Harness {
     events: mpsc::Receiver<TimedEvent>,
 }
 
-fn start_session(
-    models: &ModelArgs,
-    audio: Box<dyn AudioSource>,
-    inserter: Box<dyn TextInserter>,
-) -> Result<Harness, String> {
+/// Resuelve los modelos y los hilos, y los imprime. Sin `--model`, usa el modelo de
+/// `choice` de la carpeta de datos.
+fn whisper_config(models: &ModelArgs, choice: ModelChoice) -> Result<WhisperConfig, String> {
     let models_folder = || {
         default_data_dir()
             .map(|dir| models_dir(&dir))
@@ -124,7 +142,7 @@ fn start_session(
     };
     let model = match &models.model {
         Some(path) => path.clone(),
-        None => models_folder()?.join(voice_model(ModelChoice::Fast).name),
+        None => models_folder()?.join(voice_model(choice).name),
     };
     let vad_model = match &models.vad_model {
         Some(path) => path.clone(),
@@ -135,13 +153,21 @@ fn start_session(
     println!("Modelo de voz: {}", model.display());
     println!("Modelo del VAD: {}", vad_model.display());
     println!("Hilos: {threads}");
-    let loading = Instant::now();
-    let transcriber = WhisperTranscriber::new(WhisperConfig {
+    Ok(WhisperConfig {
         model,
         vad_model,
         threads,
     })
-    .map_err(|e| e.to_string())?;
+}
+
+fn start_session(
+    models: &ModelArgs,
+    audio: Box<dyn AudioSource>,
+    inserter: Box<dyn TextInserter>,
+) -> Result<Harness, String> {
+    let config = whisper_config(models, ModelChoice::Fast)?;
+    let loading = Instant::now();
+    let transcriber = WhisperTranscriber::new(config).map_err(|e| e.to_string())?;
     println!("Modelo cargado en {:.2} s", loading.elapsed().as_secs_f64());
 
     let (hotkeys, trigger) = simulated_hotkey();
@@ -172,7 +198,7 @@ fn bench(args: BenchArgs) -> Result<ExitCode, String> {
     println!(
         "Audio: {} ({:.2} s)",
         args.audio.display(),
-        audio.samples.len() as f64 / f64::from(dicta_core::model::AudioBuffer::SAMPLE_RATE)
+        audio.samples.len() as f64 / f64::from(AudioBuffer::SAMPLE_RATE)
     );
     let inserter: Box<dyn TextInserter> = if args.no_paste {
         println!("Pegado: desactivado (--no-paste)");
@@ -281,6 +307,104 @@ fn dictate(args: DictateArgs) -> Result<ExitCode, String> {
     print!("{}", format_table(&[run.phases]));
     println!("Texto pegado: {}", run.text);
     Ok(ExitCode::SUCCESS)
+}
+
+/// Audios con más error que imprime `wer`.
+const WORST_AUDIOS: usize = 5;
+
+/// Cada cuántos audios avisa `wer` del avance: con el corpus completo tarda minutos.
+const PROGRESS_STEP: usize = 25;
+
+fn wer(args: WerArgs) -> Result<ExitCode, String> {
+    let is_corpus = has_sha256(&args.corpus, CORPUS_SHA256)
+        .map_err(|e| format!("no se pudo leer {}: {e}", args.corpus.display()))?;
+    if !is_corpus {
+        return Err(format!(
+            "el SHA-256 de {} no coincide con el del corpus CHM150; vuelve a bajarlo con el comando del README",
+            args.corpus.display()
+        ));
+    }
+    let config = whisper_config(&args.models, ModelChoice::Accurate)?;
+
+    let clips = read_clips(&args.corpus)?;
+    let clip_count = clips.len();
+    let mut audios = join_clips(clips);
+    println!(
+        "Corpus: {clip_count} fragmentos unidos en {} audios",
+        audios.len()
+    );
+    if let Some(limit) = args.limit {
+        audios = spread(audios, limit as usize);
+        println!("Muestra: {} audios (--limit)", audios.len());
+    }
+
+    let started = Instant::now();
+    let texts = transcribe_all(config, &audios)?;
+    println!("Transcripción: {:.0} s\n", started.elapsed().as_secs_f64());
+
+    let count = |rule| -> Vec<WerCount> {
+        audios
+            .iter()
+            .zip(&texts)
+            .map(|(audio, text)| count_errors(&audio.text, text, rule))
+            .collect()
+    };
+    let by_audio = count(WerRule::Dictation);
+    let dictation: WerCount = by_audio.iter().copied().sum();
+    let strict: WerCount = count(WerRule::Strict).into_iter().sum();
+
+    let mut worst: Vec<usize> = (0..audios.len()).collect();
+    worst.sort_by(|&a, &b| by_audio[b].rate().total_cmp(&by_audio[a].rate()));
+    println!("Audios con más error:");
+    for &i in worst.iter().take(WORST_AUDIOS) {
+        println!("- {}: {}", audios[i].id, format_wer(by_audio[i]));
+        println!("  Referencia: {}", audios[i].text);
+        println!("  Resultado:  {}", texts[i]);
+    }
+
+    println!();
+    println!("Error al dictar (decide RNF-02): {}", format_wer(dictation));
+    println!("Error estricto:                  {}", format_wer(strict));
+
+    let limit = WER_GATE * 100.0;
+    if args.limit.is_some() {
+        println!("Puerta de precisión: no se aplica a una muestra (--limit)");
+        Ok(ExitCode::SUCCESS)
+    } else if dictation.passes() {
+        println!("Puerta de precisión: pasa (límite {limit:.1} %)");
+        Ok(ExitCode::SUCCESS)
+    } else {
+        eprintln!("Puerta de precisión: no pasa (límite {limit:.1} %)");
+        Ok(ExitCode::FAILURE)
+    }
+}
+
+fn format_wer(count: WerCount) -> String {
+    format!(
+        "{:.2} % ({} errores en {} palabras)",
+        count.rate() * 100.0,
+        count.errors,
+        count.words
+    )
+}
+
+/// Transcribe los audios en orden, con un solo transcriptor.
+///
+/// whisper.cpp conserva su generador aleatorio entre un audio y el siguiente. Con el
+/// mismo orden, dos corridas dan el mismo resultado.
+fn transcribe_all(config: WhisperConfig, audios: &[CorpusAudio]) -> Result<Vec<String>, String> {
+    let transcriber = WhisperTranscriber::new(config).map_err(|e| e.to_string())?;
+    let mut texts = Vec::with_capacity(audios.len());
+    for audio in audios {
+        let transcript = transcriber
+            .transcribe(&audio.audio, Language::Spanish, None)
+            .map_err(|e| format!("{}: {e}", audio.id))?;
+        texts.push(transcript.text);
+        if texts.len().is_multiple_of(PROGRESS_STEP) {
+            println!("Transcritos: {} de {}", texts.len(), audios.len());
+        }
+    }
+    Ok(texts)
 }
 
 /// Agrega el informe al final del archivo de resumen, sin borrar lo que tenía.
