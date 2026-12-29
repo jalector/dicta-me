@@ -4,6 +4,7 @@
 //! Raíz de composición de dicta-me: crea los adaptadores, los inyecta en el núcleo
 //! y registra los comandos y eventos de Tauri.
 
+mod autostart;
 mod downloads;
 #[cfg(feature = "e2e")]
 mod e2e;
@@ -65,6 +66,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(AppState::new())
         .manage(Downloads::new())
         .manage(MicTest::default())
@@ -96,6 +98,8 @@ fn main() {
             settings::set_model,
             settings::set_dictionary,
             settings::list_microphones,
+            autostart::get_autostart,
+            autostart::set_autostart,
             mic_test::start_mic_test,
             mic_test::stop_mic_test,
             welcome_window::close_welcome
