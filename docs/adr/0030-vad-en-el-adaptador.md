@@ -47,7 +47,7 @@ RNF-02 se cumple. El margen sobre el 17 % baja a 0.58 puntos.
 | Preciso | 8 | 2.97 s | 3.00 s |
 | Preciso | 4 | 4.98 s | 4.99 s |
 
-RNF-01 solo aplica al modelo rápido, y se decide en el runner de la CI (ADR 0016). Esa medición está pendiente: se anota aquí cuando `latency` corra en el PR de SPEC 08.
+RNF-01 solo aplica al modelo rápido, y se decide en el runner de la CI (ADR 0016). Primera corrida de `latency (windows-latest)` con los dos cambios, en el PR #13: **mediana de 2.90 s, la puerta pasa**. Son 2.65 s de transcripción y 0.25 s de pegado. En M3 fue de 2.85 s. El margen es de 0.10 s, y depende del procesador que asigne GitHub.
 
 **Otras:**
 
