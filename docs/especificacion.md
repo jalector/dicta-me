@@ -144,7 +144,7 @@ flowchart TB
     VM["ViewModels (hooks de React)"]
   end
   Bandeja["Menú de la bandeja (src-tauri)"]
-  Comandos["Comandos de ajustes, historial, modelos y prueba de micrófono (src-tauri)"]
+  Comandos["Comandos de ajustes, inicio con Windows, historial, modelos y prueba de micrófono (src-tauri)"]
   subgraph Core["Núcleo: crate dicta-core en Rust, sin dependencias de plataforma"]
     Session["DictationSession + máquina de estados"]
     PAudio["AudioSource"]

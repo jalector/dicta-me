@@ -1,6 +1,6 @@
 # SPEC 08 — M6 · Instalador y publicación
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 03, SPEC 04, SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-12-28
 > **Requerimientos:** RF-03, RF-07, RNF-01, RNF-02, RNF-06, RNF-07
@@ -355,7 +355,7 @@ Si la prueba con el reloj falla, se corrige en una versión `0.1.1`. No se cambi
 
 **VAD (RF-03, RNF-02):**
 
-- [ ] Un dictado en silencio muestra «No se reconoció ninguna voz» y no escribe nada.
+- [x] Un dictado en silencio muestra «No se reconoció ninguna voz» y no escribe nada.
 - [x] `dicta-cli wer` con el corpus completo da 17.0 % o menos con la regla `Dictation`.
 - [x] El ADR 0030 registra la precisión del modelo preciso y la latencia de los dos modelos con el VAD.
 - [x] `pnpm --dir apps/desktop e2e` pasa en la PC de desarrollo.
@@ -364,8 +364,8 @@ Si la prueba con el reloj falla, se corrige en una versión `0.1.1`. No se cambi
 **Inicio con Windows (RF-07):**
 
 - [x] En una instalación nueva la casilla está apagada.
-- [ ] Con la casilla activa, al reiniciar Windows aparece el icono en la bandeja sin abrir ninguna ventana, y el atajo dicta.
-- [ ] Al apagarla en el Administrador de tareas, la casilla también aparece apagada.
+- [x] Con la casilla activa, al reiniciar Windows aparece el icono en la bandeja sin abrir ninguna ventana, y el atajo dicta.
+- [x] Al apagarla en el Administrador de tareas, la casilla también aparece apagada.
 - [x] Al desinstalar, `dicta-me` desaparece de «Aplicaciones de arranque».
 - [x] El formato de `settings.json` no cambia.
 
