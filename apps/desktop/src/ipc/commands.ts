@@ -1,6 +1,6 @@
 // Comandos de Tauri de los ajustes y del primer arranque, y tipos de sus respuestas. Repiten a
-// mano el contrato de `downloads.rs`, `history.rs`, `mic_test.rs`, `notices.rs` y `settings.rs`, en
-// `apps/desktop/src-tauri/src` (ADR 0022 a ADR 0025).
+// mano el contrato de `autostart.rs`, `downloads.rs`, `history.rs`, `mic_test.rs`, `notices.rs` y
+// `settings.rs`, en `apps/desktop/src-tauri/src` (ADR 0022 a ADR 0025 y ADR 0031).
 import { invoke } from "@tauri-apps/api/core";
 import type {
   DownloadPayload,
@@ -90,6 +90,19 @@ export function setDictionary(
 /** Nombres de los micrófonos conectados, sin repetir. */
 export function listMicrophones(): Promise<string[]> {
   return invoke<string[]>("list_microphones");
+}
+
+/** Indica si Windows abre dicta-me al iniciar (RF-07). Rechaza si no se puede leer. */
+export function getAutostart(): Promise<boolean> {
+  return invoke<boolean>("get_autostart");
+}
+
+/**
+ * Activa o quita el inicio con Windows, y devuelve lo que quedó. No reinicia el dictado.
+ * Rechaza si Windows no lo permite.
+ */
+export function setAutostart(enabled: boolean): Promise<boolean> {
+  return invoke<boolean>("set_autostart", { enabled });
 }
 
 /** Los dos modelos y la descarga en curso (RF-07, RF-08). */

@@ -1,4 +1,5 @@
 import type { DictationMode } from "../../ipc/commands";
+import { useAutostart } from "../../viewmodels/useAutostart";
 import type { SettingsView } from "../../viewmodels/useSettings";
 import { useStartupNotice } from "../../viewmodels/useStartupNotice";
 import { FieldMessage } from "./FieldMessage";
@@ -9,10 +10,11 @@ const MODES: readonly { mode: DictationMode; label: string }[] = [
   { mode: "toggle", label: "Pulsar para empezar y terminar" },
 ];
 
-/** Pestaña General: el atajo (RF-07) y el modo de dictado (RF-10). */
+/** Pestaña General: el atajo, el inicio con Windows (RF-07) y el modo de dictado (RF-10). */
 export function GeneralTab({ view }: { view: SettingsView }) {
   const { settings, applying, changeMode } = view;
   const notice = useStartupNotice(applying);
+  const autostart = useAutostart();
 
   if (settings === null) {
     return null;
@@ -36,6 +38,25 @@ export function GeneralTab({ view }: { view: SettingsView }) {
           </label>
         ))}
         <FieldMessage view={view} field="mode" />
+      </fieldset>
+      <fieldset className="settings-card settings-group">
+        <legend>Inicio</legend>
+        <label className="settings-choice">
+          <input
+            type="checkbox"
+            checked={autostart.enabled ?? false}
+            disabled={autostart.enabled === null}
+            onChange={(event) => {
+              autostart.change(event.target.checked);
+            }}
+          />
+          Abrir dicta-me al iniciar Windows
+        </label>
+        {autostart.failed && (
+          <p className="settings-hint settings-error" role="alert">
+            No se pudo cambiar el inicio con Windows
+          </p>
+        )}
       </fieldset>
     </>
   );

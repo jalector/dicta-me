@@ -5,5 +5,8 @@ target/
 node_modules/
 dist/
 
+# Licencias de terceros: las genera `licenses.mjs` en cada versión (ADR 0032)
+apps/desktop/src-tauri/THIRD-PARTY-LICENSES.txt
+
 # Drivers de las pruebas de extremo a extremo
 apps/desktop/e2e/.cache/

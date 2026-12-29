@@ -68,7 +68,13 @@ cargo deny check
 pnpm --dir apps/desktop lint
 pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev
-pnpm --dir apps/desktop tauri build
+pnpm --dir apps/desktop tauri build --no-bundle
+
+# Instalador (desde la raíz; solo Windows, ADR 0032)
+cargo install --locked cargo-about --version 0.9.3 --features cli   # una sola vez
+pnpm --dir apps/desktop release:build   # licencias de terceros e instalador, en target/release/bundle/nsis
+pnpm --dir apps/desktop release:check   # 50 MB o menos, y sin DLL de Visual C++ (RNF-07)
+pnpm --dir apps/desktop run licenses    # solo las licencias; lleva `run`: pnpm tiene un comando `licenses`
 
 # Pruebas de extremo a extremo y recursos (desde la raíz; solo Windows, ADR 0026)
 cargo install --locked tauri-driver --version 2.2.0   # una sola vez
@@ -83,6 +89,12 @@ cargo run --release -p dicta-cli -- dictate
 cargo run --release -p dicta-cli -- wer --corpus <chm150.parquet>   # precisión, unos 18 minutos (RNF-02)
 cargo test -p dicta-adapters -- --ignored   # micrófono, escritorio y modelos
 ```
+
+## Versión y publicación
+
+- La versión vive solo en `[workspace.package]` de `Cargo.toml`. No la repitas en `tauri.conf.json` ni en `package.json`.
+- Un tag `v*` sobre `master` crea un borrador en GitHub Releases (`.github/workflows/release.yml`). El tag y el botón de publicar son de una persona.
+- Una licencia nueva se acepta en `deny.toml` y en `about.toml`.
 
 ## Definición de terminado de cada cambio
 

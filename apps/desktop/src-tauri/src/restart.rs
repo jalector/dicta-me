@@ -107,6 +107,10 @@ mod tests {
                 RestartStep::Restart,
             ),
             (
+                AppStatus::Unavailable(StartFailure::UnsupportedCpu),
+                RestartStep::Restart,
+            ),
+            (
                 AppStatus::Unavailable(StartFailure::Hotkey),
                 RestartStep::Restart,
             ),

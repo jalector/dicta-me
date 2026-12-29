@@ -45,6 +45,7 @@ export interface AudioLevelPayload {
 
 /** Aviso de la app. El comando `startup_notice` devuelve uno de estos o `null`. */
 export type NoticeName =
+  | "cpuUnsupported"
   | "hotkeyUnavailable"
   | "startFailed"
   | "alreadyRunning"

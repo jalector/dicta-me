@@ -281,6 +281,19 @@ describe("Pill", () => {
     );
   });
 
+  it("rnf06_unsupported_cpu_notice_is_an_error", async () => {
+    startupNotice = "cpuUnsupported";
+
+    const { container } = render(<Pill />);
+    // Deja responder a `startup_notice`.
+    await act(async () => {});
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sin dictado: este procesador no es compatible",
+    );
+    expect(container.querySelector(".pill")).toHaveClass("pill-error");
+  });
+
   it("rf08_model_ready_notice_is_not_an_error", async () => {
     const { container } = render(<Pill />);
 

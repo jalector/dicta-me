@@ -1,6 +1,12 @@
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingsPayload } from "../../ipc/commands";
 import {
@@ -22,6 +28,12 @@ let failure: string | null;
 /** Si tiene valor, los cambios esperan a que se llame, como durante un dictado. */
 let release: (() => void) | null;
 let holdChanges: boolean;
+/** Lo que dice Windows del inicio con la sesión. */
+let autostart: boolean;
+/** Cambios pedidos con `set_autostart`, en orden. */
+let autostartChanges: unknown[];
+/** Windows no permite cambiar el inicio. */
+let autostartBlocked: boolean;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -37,6 +49,9 @@ beforeEach(() => {
   failure = null;
   release = null;
   holdChanges = false;
+  autostart = false;
+  autostartChanges = [];
+  autostartBlocked = false;
   mockIPC(
     async (cmd, payload) => {
       if (cmd === "get_settings") {
@@ -47,6 +62,19 @@ beforeEach(() => {
       }
       if (cmd === "list_microphones") {
         return [];
+      }
+      if (cmd === "get_autostart") {
+        return autostart;
+      }
+      if (cmd === "set_autostart") {
+        autostartChanges.push(payload);
+        if (autostartBlocked) {
+          // El comando rechaza sin detalle: el motivo solo sale en stderr.
+          // eslint-disable-next-line @typescript-eslint/only-throw-error
+          throw null;
+        }
+        autostart = (payload as { enabled: boolean }).enabled;
+        return autostart;
       }
       if (cmd.startsWith("set_")) {
         changes.push([cmd, payload]);
@@ -92,6 +120,10 @@ function button(name: string) {
 
 function hotkeyText() {
   return document.querySelector(".settings-hotkey")?.textContent;
+}
+
+function autostartBox() {
+  return screen.getByLabelText("Abrir dicta-me al iniciar Windows");
 }
 
 function startCapture() {
@@ -355,6 +387,74 @@ describe("GeneralTab", () => {
     await settle(() => release?.());
     expect(toggle).toBeChecked();
     expect(hotkeyText()).toBe("F9");
+  });
+
+  it("rf07_shows_the_autostart_value_from_windows", async () => {
+    await renderGeneral();
+    expect(screen.getByRole("group", { name: "Inicio" })).toBeInTheDocument();
+    expect(autostartBox()).not.toBeChecked();
+    expect(autostartBox()).toBeEnabled();
+    cleanup();
+
+    autostart = true;
+    await renderGeneral();
+    expect(autostartBox()).toBeChecked();
+    expect(autostartChanges).toEqual([]);
+  });
+
+  it("rf07_changes_autostart", async () => {
+    await renderGeneral();
+
+    await settle(() => {
+      fireEvent.click(autostartBox());
+    });
+    expect(autostartBox()).toBeChecked();
+
+    await settle(() => {
+      fireEvent.click(autostartBox());
+    });
+    expect(autostartBox()).not.toBeChecked();
+    expect(autostartChanges).toEqual([{ enabled: true }, { enabled: false }]);
+    // No es un ajuste de `settings.json`: no guarda nada ni reinicia el dictado.
+    expect(changes).toEqual([]);
+  });
+
+  it("rf07_explains_an_autostart_error", async () => {
+    await renderGeneral();
+    autostartBlocked = true;
+
+    await settle(() => {
+      fireEvent.click(autostartBox());
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No se pudo cambiar el inicio con Windows",
+    );
+    expect(autostartBox()).not.toBeChecked();
+    expect(autostartBox()).toBeEnabled();
+
+    // Un cambio que sí funciona quita el error.
+    autostartBlocked = false;
+    await settle(() => {
+      fireEvent.click(autostartBox());
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(autostartBox()).toBeChecked();
+  });
+
+  it("rf07_reads_autostart_again_on_focus", async () => {
+    autostart = true;
+    await renderGeneral();
+    expect(autostartBox()).toBeChecked();
+
+    // La persona lo apagó en el Administrador de tareas.
+    autostart = false;
+    expect(autostartBox()).toBeChecked();
+    await settle(() => {
+      fireEvent.focus(window);
+    });
+
+    expect(autostartBox()).not.toBeChecked();
+    expect(autostartChanges).toEqual([]);
   });
 
   it("rf07_tabs_work_with_the_keyboard", async () => {
