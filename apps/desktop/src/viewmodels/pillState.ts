@@ -47,6 +47,10 @@ const ERROR_MESSAGES: Record<SessionErrorName, string> = {
 };
 
 const NOTICE_VIEWS: Record<NoticeName, PillView> = {
+  cpuUnsupported: {
+    kind: "error",
+    message: "Sin dictado: este procesador no es compatible",
+  },
   hotkeyUnavailable: {
     kind: "error",
     message: "Sin dictado: el atajo no está disponible",

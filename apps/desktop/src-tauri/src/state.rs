@@ -17,6 +17,8 @@ use crate::StartError;
 /// Motivo por el que la app no puede dictar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StartFailure {
+    /// El procesador no tiene las instrucciones que usa whisper.cpp.
+    UnsupportedCpu,
     /// Falta el modelo de voz o el del VAD.
     ModelMissing,
     /// No se pudo registrar el atajo, por ejemplo porque otra app lo usa.
@@ -28,6 +30,7 @@ pub enum StartFailure {
 impl From<&StartError> for StartFailure {
     fn from(error: &StartError) -> Self {
         match error {
+            StartError::UnsupportedCpu => Self::UnsupportedCpu,
             StartError::MissingModel(_) => Self::ModelMissing,
             StartError::Hotkey(_) => Self::Hotkey,
             StartError::Failed(_) => Self::Other,
@@ -300,6 +303,7 @@ mod tests {
     #[test]
     fn rf01_classifies_start_errors() {
         let rows = [
+            (StartError::UnsupportedCpu, StartFailure::UnsupportedCpu),
             (
                 StartError::MissingModel(PathBuf::from("ggml-base-q5_1.bin")),
                 StartFailure::ModelMissing,

@@ -50,6 +50,12 @@ pub fn tray_view(status: AppStatus, download: Option<u8>) -> TrayView {
             false,
             true,
         ),
+        AppStatus::Unavailable(StartFailure::UnsupportedCpu) => (
+            "dicta-me: sin dictado. Este procesador no es compatible",
+            "Pausar",
+            false,
+            true,
+        ),
         AppStatus::Unavailable(StartFailure::Hotkey) => (
             "dicta-me: sin dictado. El atajo no está disponible",
             "Pausar",
@@ -318,6 +324,16 @@ mod tests {
                 AppStatus::Unavailable(StartFailure::ModelMissing),
                 view(
                     "dicta-me: sin dictado. Falta el modelo de voz",
+                    "Pausar",
+                    false,
+                    true,
+                    true,
+                ),
+            ),
+            (
+                AppStatus::Unavailable(StartFailure::UnsupportedCpu),
+                view(
+                    "dicta-me: sin dictado. Este procesador no es compatible",
                     "Pausar",
                     false,
                     true,

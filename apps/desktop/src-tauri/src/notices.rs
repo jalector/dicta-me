@@ -21,6 +21,8 @@ pub const APP_NOTICE: &str = "app:notice";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Notice {
+    /// El procesador no es compatible (ADR 0029).
+    CpuUnsupported,
     HotkeyUnavailable,
     StartFailed,
     /// Se abrió una segunda copia, que ya se cerró. No es un error.
@@ -36,6 +38,7 @@ impl Notice {
     pub fn for_failure(failure: StartFailure) -> Option<Self> {
         match failure {
             StartFailure::ModelMissing => None,
+            StartFailure::UnsupportedCpu => Some(Self::CpuUnsupported),
             StartFailure::Hotkey => Some(Self::HotkeyUnavailable),
             StartFailure::Other => Some(Self::StartFailed),
         }
@@ -89,6 +92,7 @@ mod tests {
     #[test]
     fn rf05_maps_notices_to_payload() {
         let rows = [
+            (Notice::CpuUnsupported, r#"{"notice":"cpuUnsupported"}"#),
             (
                 Notice::HotkeyUnavailable,
                 r#"{"notice":"hotkeyUnavailable"}"#,
@@ -115,6 +119,7 @@ mod tests {
     fn rf08_missing_model_has_no_notice() {
         let rows = [
             (StartFailure::ModelMissing, None),
+            (StartFailure::UnsupportedCpu, Some(Notice::CpuUnsupported)),
             (StartFailure::Hotkey, Some(Notice::HotkeyUnavailable)),
             (StartFailure::Other, Some(Notice::StartFailed)),
         ];

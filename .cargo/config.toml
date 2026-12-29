@@ -13,3 +13,16 @@
 # banderas (ADR 0012).
 CMAKE_C_FLAGS_RELEASE = "-O2 -DNDEBUG"
 CMAKE_CXX_FLAGS_RELEASE = "-O2 -DNDEBUG"
+# Sin esto, whisper.cpp se compila para el procesador de esta PC, y en otra puede
+# cerrarse con «Illegal instruction». En `OFF` usa AVX2, FMA, F16C y BMI2, las mismas
+# instrucciones que comprueba `cpu_supported` (ADR 0029).
+#
+# El `build.rs` de whisper-rs-sys no vigila estas variables. Después de cambiar una:
+# `cargo clean -p whisper-rs-sys` y `cargo clean --release -p whisper-rs-sys`.
+GGML_NATIVE = "OFF"
+# Las librerías de C++ van dentro del ejecutable, igual que con `crt-static`: un
+# Windows recién instalado no trae `MSVCP140.dll` (ADR 0029).
+CMAKE_MSVC_RUNTIME_LIBRARY = "MultiThreaded"
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

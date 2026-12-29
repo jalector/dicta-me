@@ -33,7 +33,8 @@ use dicta_adapters::download;
 use dicta_adapters::models::{ModelFile, VAD_MODEL, missing_files, models_dir, voice_model};
 use dicta_adapters::storage::{JsonHistoryRepository, JsonSettingsRepository};
 use dicta_adapters::whisper::{
-    SharedTranscriber, WhisperConfig, WhisperTranscriber, default_threads,
+    SharedTranscriber, UNSUPPORTED_CPU, WhisperConfig, WhisperTranscriber, cpu_supported,
+    default_threads,
 };
 use dicta_core::error::CoreError;
 use dicta_core::model::ModelChoice;
@@ -169,6 +170,8 @@ fn launch(app: &AppHandle, runtime: &mut Runtime, previous: AppStatus) -> Option
 
 /// Motivo por el que la app sigue sin dictado.
 enum StartError {
+    /// El procesador no tiene las instrucciones que usa whisper.cpp (ADR 0029).
+    UnsupportedCpu,
     /// Falta el modelo de voz o el del VAD en la carpeta `models/`.
     MissingModel(PathBuf),
     /// No se pudo registrar el atajo, por ejemplo porque otra app lo usa.
@@ -181,6 +184,7 @@ enum StartError {
 impl fmt::Display for StartError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::UnsupportedCpu => f.write_str(UNSUPPORTED_CPU),
             Self::MissingModel(path) => {
                 write!(f, "falta el modelo de voz {}", path.display())
             }
@@ -213,6 +217,11 @@ fn start_dictation(
     app: &AppHandle,
     loaded: &mut Option<LoadedModel>,
 ) -> Result<DictationSession, StartError> {
+    // Va antes que el modelo: nadie debe descargarlo para una app que no va a funcionar.
+    if !cpu_supported() {
+        return Err(StartError::UnsupportedCpu);
+    }
+
     let data_dir = app.path().app_data_dir().map_err(failed)?;
     let models = models_dir(&data_dir);
     fs::create_dir_all(&models).map_err(|e| {
@@ -289,8 +298,8 @@ fn load_model(
     if let Some(file) = missing_files(models, choice).first() {
         return Err(StartError::MissingModel(models.join(file.name)));
     }
-    // whisper.cpp no abre el VAD hasta el primer dictado, así que uno dañado no se
-    // notaría al cargar. Mide menos de 1 MB: comprobarlo siempre no se nota.
+    // Si el VAD está dañado, la carga falla igual que con el modelo de voz, y
+    // `load_or_discard` solo comprueba ese. Mide menos de 1 MB: comprobarlo no se nota.
     if discard_if_damaged(models, &VAD_MODEL).map_err(failed)? {
         return Err(StartError::MissingModel(models.join(VAD_MODEL.name)));
     }
@@ -360,6 +369,7 @@ mod tests {
             AppStatus::Ready,
             AppStatus::Busy,
             AppStatus::Paused,
+            AppStatus::Unavailable(StartFailure::UnsupportedCpu),
             AppStatus::Unavailable(StartFailure::Hotkey),
             AppStatus::Unavailable(StartFailure::Other),
             AppStatus::Quitting,
