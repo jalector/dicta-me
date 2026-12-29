@@ -36,13 +36,13 @@ dicta-me es una aplicación de escritorio que convierte la voz en texto y lo esc
 | Indicador flotante de estado | Motores de voz en la nube (Deepgram, Azure) |
 | Icono en la bandeja del sistema con ajustes | macOS (siguiente fase; el stack ya lo soporta) |
 | Historial, modo alternar y diccionario personal | Cuentas, sincronización y pagos |
-| Instalador firmado para Windows | Actualización automática |
+| Instalador para Windows, sin firma (ADR 0032) | Firma de código y actualización automática |
 
 **El MVP está terminado cuando:**
 
 - [ ] Una frase dictada de 10 segundos aparece correcta en Bloc de notas, con el modelo preciso (ADR 0028).
 - [ ] Todo funciona con el Wi-Fi apagado (después de descargar el modelo).
-- [ ] Una persona sin conocimientos técnicos instala la app y hace su primer dictado en menos de 3 minutos.
+- [ ] En un Windows limpio, instalar la app y hacer el primer dictado toma menos de 3 minutos (ADR 0032).
 
 ---
 
@@ -58,7 +58,7 @@ Los once requerimientos son imprescindibles para el MVP.
 | RF-04 | Inserción en el cursor | Pega el texto en la app activa y después restaura lo que había en el portapapeles. |
 | RF-05 | Indicador de estado | Una píldora flotante muestra: escuchando, transcribiendo, listo o error. |
 | RF-06 | Icono en la bandeja | Menú con: pausar/activar, historial, ajustes y salir. |
-| RF-07 | Ajustes | Cambiar atajo, micrófono, modelo (rápido por defecto, o preciso) y modo (mantener o alternar). Se guardan entre sesiones. |
+| RF-07 | Ajustes | Cambiar atajo, micrófono, modelo (rápido por defecto, o preciso) y modo (mantener o alternar). Se guardan entre sesiones. También se puede abrir dicta-me al iniciar Windows, apagado por defecto (ADR 0031). |
 | RF-08 | Descarga del modelo | En el primer arranque descarga el modelo elegido y el modelo del VAD con barra de progreso, y verifica el hash SHA-256 de cada uno. Después ya no necesita internet. |
 | RF-09 | Historial | Guarda los últimos 20 textos (nunca el audio) con botón para copiar cada uno. |
 | RF-10 | Modo alternar | Opción de pulsar el atajo una vez para empezar y otra para terminar, en lugar de mantenerlo. |
@@ -85,7 +85,7 @@ Los modelos de voz se descargan del repositorio oficial de modelos de whisper.cp
 | RNF-03 | Privacidad | El audio solo vive en memoria; nunca se guarda en disco ni sale del equipo. |
 | RNF-04 | Sin conexión | Todo funciona sin internet después de descargar el modelo. La única llamada de red es esa descarga. |
 | RNF-05 | Recursos | 1.5 GB de RAM o menos dictando con el modelo preciso; menos de 2 % de CPU en reposo, sobre 4 núcleos. `pnpm --dir apps/desktop e2e:resources` mide la memoria privada y la CPU de la app con sus procesos de WebView2 (ADR 0027). |
-| RNF-06 | Plataforma | Windows 10 y 11 de 64 bits. El núcleo y la app se compilan y prueban también en macOS en cada cambio. No hay versión para móviles. |
+| RNF-06 | Plataforma | Windows 10 y 11 de 64 bits, con un procesador que tenga AVX2 (ADR 0029). El núcleo y la app se compilan y prueban también en macOS en cada cambio. No hay versión para móviles. |
 | RNF-07 | Instalación | Un instalador de 50 MB o menos (sin el modelo) que no pide permisos de administrador. |
 | RNF-08 | Fiabilidad | Si falla el pegado, el texto queda en el historial y en el portapapeles; nunca se pierde un dictado. |
 | RNF-09 | Mantenibilidad | Cobertura de pruebas de 70 % o más en `dicta-core`; cambiar de motor de voz no toca la interfaz. |
@@ -106,6 +106,8 @@ dicta-me vive en la bandeja del sistema y solo aparece mientras se dicta. No hay
 
 Si el dictado no puede arrancar (el atajo está ocupado u otro fallo), la píldora también aparece al abrir la app: muestra el motivo en rojo durante 4 segundos y el icono de la bandeja queda gris con ese motivo (ADR 0019). Si lo que falta es el modelo, se abre el primer arranque en lugar de ese aviso (ADR 0025).
 
+En un procesador sin AVX2, la app abre pero no puede dictar. La píldora avisa `Sin dictado: este procesador no es compatible`, y no se abre el primer arranque (ADR 0029).
+
 **Primer arranque:**
 
 1. Pantalla de bienvenida: elige el modelo (rápido, unos 60 MB, o preciso, unos 190 MB) y empieza la descarga.
@@ -123,7 +125,7 @@ Si el dictado no puede arrancar (el atajo está ocupado u otro fallo), la píldo
 | Píldora flotante | Estado del dictado y nivel de audio, o un aviso de la app | Mientras se dicta, o unos segundos con un aviso |
 | Menú de la bandeja | Pausar, historial, ajustes, salir | Clic en el icono |
 | Ventana de primer arranque | Los tres pasos y el avance de la descarga | Al quedarse sin dictado porque falta el modelo, o al abrir dicta-me por segunda vez mientras falte |
-| Ventana de ajustes e historial | Pestañas: General (atajo, modo), Audio (micrófono), Modelo (rápido o preciso, y su descarga), Diccionario e Historial | Desde el menú, al abrir dicta-me por segunda vez, o si el atajo está ocupado al arrancar o al terminar la descarga |
+| Ventana de ajustes e historial | Pestañas: General (atajo, modo e inicio con Windows), Audio (micrófono), Modelo (rápido o preciso, y su descarga), Diccionario e Historial | Desde el menú, al abrir dicta-me por segunda vez, o si el atajo está ocupado al arrancar o al terminar la descarga |
 
 ---
 
@@ -194,6 +196,8 @@ flowchart TB
 La bandeja vive en `src-tauri`, no en React: llama directo a la sesión para pausar, activar y salir, y el observador le avisa cada cambio de estado. Así funciona aunque la ventana web no haya cargado (ADR 0020).
 
 Los comandos de ajustes también viven en `src-tauri`. Cada uno guarda un cambio y reinicia la sesión para aplicarlo, sin volver a cargar el modelo. Si hay un dictado en curso, espera a que termine (ADR 0022). La lista de micrófonos y el botón Copiar del historial usan los adaptadores sin pasar por la sesión, que no los necesita (ADR 0023).
+
+El inicio con Windows también es un comando de `src-tauri`, con `tauri-plugin-autostart`. El valor vive solo en Windows: no se guarda con los demás ajustes ni reinicia la sesión (ADR 0031).
 
 La descarga de modelos vive en `dicta-adapters`, sin un puerto del núcleo: la sesión no descarga nada. Es la única llamada de red de la app, y `deny.toml` solo deja entrar el cliente HTTP por ese crate. `src-tauri` la corre en su propio hilo, emite el avance como `model:download` y, al terminar, cambia de modelo con el mismo reinicio que los demás ajustes (ADR 0024).
 
@@ -302,6 +306,8 @@ dicta-me/
   CLAUDE.md              # instrucciones para Claude Code: reglas, comandos y orden de trabajo
   Cargo.toml             # workspace de Rust
   deny.toml              # reglas de cargo-deny (dicta-core sin crates de plataforma)
+  about.toml, about.hbs  # licencias de los crates que lleva el instalador (cargo-about)
+  .cargo/config.toml     # compilación portable de whisper.cpp y de la app
   crates/
     dicta-core/          # dominio, puertos (traits), DictationSession; sin crates de plataforma
     dicta-adapters/      # cpal, whisper-rs, arboard, enigo, archivos JSON, descarga de modelos
@@ -311,11 +317,14 @@ dicta-me/
       src-tauri/         # main.rs: raíz de composición, comandos y eventos de Tauri; bandeja del sistema
       src/               # React + TypeScript: píldora, ajustes, historial, primer arranque
       e2e/               # pruebas de extremo a extremo y medición de recursos (RNF-05)
+      scripts/           # licencias de terceros y comprobación del instalador (RNF-07)
   docs/
     especificacion.md    # este documento
     pruebas-manuales.md  # lista manual y sus resultados
     adr/                 # decisiones de arquitectura
-  .github/workflows/     # CI en Windows y macOS
+  .github/
+    workflows/           # CI en Windows y macOS, latencia, e instalador con el borrador de cada versión
+    release-template.md  # texto de cada versión en GitHub Releases
 ```
 
 ---
@@ -334,12 +343,14 @@ El núcleo va en Rust y la interfaz en Tauri 2 con React. Todo compila hoy para 
 | Audio | [cpal](https://docs.rs/crate/cpal/latest) | Un solo crate para WASAPI en Windows y Core Audio en macOS. |
 | Atajo global | [tauri-plugin-global-shortcut](https://v2.tauri.app/plugin/global-shortcut/) | Plugin oficial de Tauri; distingue presionar y soltar, y funciona en Windows y macOS. |
 | Inserción de texto | Portapapeles con arboard + enigo (Ctrl+V o Cmd+V simulado) | Pegar es más rápido y fiable con acentos que teclear letra por letra. arboard es la librería que usa el plugin de portapapeles de Tauri, y deja pegar sin Tauri (ADR 0014). Teclear con enigo queda como método alterno. |
+| Inicio con Windows | [tauri-plugin-autostart](https://v2.tauri.app/plugin/autostart/) | Plugin oficial de Tauri. Registra la app sin permisos de administrador, y el desinstalador borra esa entrada (ADR 0031). |
 | Ajustes e historial | serde + archivos JSON en la carpeta de datos de la app | No necesita base de datos. |
 | Descarga de modelos | [ureq](https://docs.rs/crate/ureq/latest) con el TLS del sistema + sha2 | Cliente HTTP bloqueante y pequeño, como los demás hilos de la app. Retoma descargas cortadas, y el SHA-256 comprueba cada archivo (ADR 0024). |
 | Pruebas | cargo test, Vitest, WebdriverIO + tauri-driver | Cubren el núcleo, la interfaz y el flujo de extremo a extremo. Las dos primeras corren en la CI. Las de extremo a extremo corren solo en una PC con Windows, porque necesitan el foco y el teclado de un escritorio real (ADR 0026). |
 | Medición de la precisión | Corpus [CHM150](https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr) de la UNAM | 1.64 horas de habla espontánea de México, con licencia CC BY-SA 4.0. Se baja a mano y no entra al repositorio (ADR 0027). |
 | Calidad | clippy, rustfmt, cargo-deny, ESLint, Prettier, TypeScript estricto | Reglas que se ejecutan antes de cada pull request. |
-| Empaquetado | Bundler de Tauri (NSIS en Windows, .dmg en macOS) + firma de código | Instaladores sin dependencias extra; en macOS además se notariza con Apple. |
+| Empaquetado | Bundler de Tauri (NSIS en Windows, .dmg en macOS). En Windows va sin firma (ADR 0032); en macOS se firma y se notariza con Apple | Instaladores sin dependencias extra. |
+| Licencias de terceros | [cargo-about](https://github.com/EmbarkStudios/cargo-about) y un script propio | Generan en cada versión el archivo de licencias que se instala con la app (ADR 0032). |
 | Integración continua | GitHub Actions con jobs en Windows y macOS | Comprueba en cada cambio que la app compila y pasa las pruebas en ambos sistemas. |
 
 Al crear el repositorio se usan las versiones estables más recientes de cada herramienta y se fijan en `Cargo.lock` y `pnpm-lock.yaml`.
@@ -358,7 +369,7 @@ Ninguna pieza del stack bloquea macOS. Solo cambian la tecla de pegado, el insta
 | Interfaz | Píldora y bandeja del sistema con Tauri | Píldora y barra de menús con Tauri |
 | Atajo global | Plugin global-shortcut | El mismo plugin |
 | Inserción de texto | Portapapeles + Ctrl+V | Portapapeles + Cmd+V |
-| Instalador | NSIS firmado | .dmg firmado y notarizado por Apple |
+| Instalador | NSIS sin firma | .dmg firmado y notarizado por Apple |
 
 **Requisito de macOS:** el usuario debe conceder permiso de micrófono y de Accesibilidad para que dicta-me pueda simular Cmd+V en otras apps. El primer arranque en macOS guía para dar esos permisos y avisa si faltan.
 
@@ -402,7 +413,7 @@ flowchart TB
 | M3 · Adaptadores de Windows | cpal, whisper-rs, portapapeles con restauración, enigo, atajo global y archivos JSON; CLI `dicta-cli` que graba, transcribe, pega y mide la latencia | RF-01 a RF-04, RNF-01, RNF-03, RNF-04, RNF-08 | La CLI cumple la puerta de latencia en el workflow `latency (windows-latest)`: mediana de 5 corridas de 3 s o menos |
 | M4 · Interfaz | Píldora flotante, menú en la bandeja, ajustes, historial, pestaña del diccionario personal, modo alternar, descarga del modelo y primer arranque | RF-05 a RF-11 | RF-05 a RF-11 se pueden probar a mano en Windows |
 | M5 · Pruebas de extremo a extremo | WebdriverIO con tauri-driver, medición de la precisión y de los recursos, y lista manual en Bloc de notas y sin internet | RNF-02, RNF-05 | Pasan los dos primeros criterios de "El MVP está terminado cuando", RNF-02 y RNF-05. El de instalar en menos de 3 minutos queda en M6 (ADR 0028) |
-| M6 · Despliegue | Instalador NSIS firmado y publicación en GitHub Releases | RNF-07 | Una persona instala y dicta en menos de 3 minutos |
+| M6 · Despliegue | Compilación portable, VAD en cada dictado, inicio con Windows, icono propio, instalador NSIS sin firma y publicación en GitHub Releases | RF-03, RF-07, RNF-01, RNF-02, RNF-06, RNF-07 | La versión 0.1.0 está publicada, y en un Windows limpio instalar y hacer el primer dictado toma menos de 3 minutos |
 
 M4 se desarrolla en tres specs de `specs/`:
 
@@ -423,7 +434,8 @@ Si al terminar M3 la latencia supera 3 s, se optimiza la configuración de whisp
 | La transcripción tarda más de 3 s en laptops modestas | Modelo rápido cuantizado por defecto, VAD para recortar silencios y medición al terminar M3. |
 | Whisper inventa texto en silencios o ruido | VAD activado y descartar resultados de baja confianza. |
 | El pegado falla en apps que bloquean Ctrl+V o en ventanas de administrador | Método alterno de tecleo simulado con enigo; el texto siempre queda en el historial. |
-| SmartScreen o el antivirus marcan el instalador como sospechoso | Firmar el instalador con un certificado de firma de código antes de distribuirlo. |
+| SmartScreen o el antivirus marcan el instalador como sospechoso, porque no está firmado | El README y cada versión explican cómo abrirlo, y cada versión publica su SHA-256. Con el Control inteligente de aplicaciones de Windows 11 no se puede instalar (ADR 0032). |
+| La computadora no tiene un procesador con AVX2 | La app lo comprueba al abrir y lo explica, en lugar de cerrarse (ADR 0029). |
 | El atajo choca con otra app | Atajo configurable y aviso si no se pudo registrar. |
 | Nombres propios y tecnicismos mal reconocidos | Diccionario personal (RF-11) y prompt inicial de Whisper con sus términos. |
 | macOS pide permisos de micrófono y Accesibilidad que el usuario puede negar | El primer arranque guía para concederlos y detecta si faltan (sección 7.1). |

@@ -1,0 +1,141 @@
+# Instalador de Windows y borrador de cada versión de dicta-me (RNF-07, ADR 0032).
+#
+# En un PR compila y comprueba el instalador, y lo guarda como artefacto: así el
+# workflow no falla por primera vez el día de publicar. Con un tag `v*` crea además un
+# borrador en GitHub Releases. Nada se publica hasta que una persona pulsa
+# «Publish release».
+#
+# No es un check obligatorio en la protección de `master` (ADR 0032).
+name: Instalador
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [master]
+    paths:
+      - "apps/desktop/**"
+      - "crates/**"
+      - ".cargo/**"
+      - "Cargo.lock"
+      - "about.*"
+      - ".github/workflows/release.yml"
+
+# Cancela las corridas anteriores de la misma rama, pero nunca la de un tag.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  installer:
+    name: installer (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+        with:
+          # Todo el historial: hace falta para saber si el commit del tag está en `master`.
+          fetch-depth: 0
+
+      - name: Instalar Rust según rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Comprobar el tag
+        if: github.ref_type == 'tag'
+        run: |
+          # En Windows, jq puede terminar la línea con un retorno de carro.
+          version=$(cargo metadata --no-deps --locked --format-version 1 \
+            | jq -r '.packages[] | select(.name == "dicta-desktop") | .version' \
+            | tr -d '\r')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::El tag es $GITHUB_REF_NAME y la versión de Cargo.toml es $version."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/master; then
+            echo "::error::El commit del tag no está en master."
+            exit 1
+          fi
+
+      # Lo que se publica se compila desde cero.
+      - name: Caché de Rust
+        if: github.ref_type != 'tag'
+        uses: Swatinem/rust-cache@v2
+
+      - name: Instalar pnpm según packageManager
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/desktop/package.json
+
+      - name: Instalar Node según .node-version
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - name: Instalar dependencias de la interfaz
+        run: pnpm --dir apps/desktop install --frozen-lockfile
+
+      - name: Instalar cargo-about
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+
+      - name: Compilar el instalador
+        run: pnpm --dir apps/desktop release:build
+
+      - name: Comprobar el tamaño y las DLL
+        run: pnpm --dir apps/desktop release:check
+
+      - name: Guardar el instalador
+        uses: actions/upload-artifact@v7
+        with:
+          name: instalador
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+  draft:
+    name: draft
+    if: github.ref_type == 'tag'
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      # Solo este job escribe: crea el borrador de la versión.
+      contents: write
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Descargar el instalador
+        uses: actions/download-artifact@v8
+        with:
+          name: instalador
+          path: instalador
+
+      - name: Crear el borrador de la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installer=$(ls instalador/*-setup.exe)
+          hash=$(sha256sum "$installer" | cut -d ' ' -f 1)
+          sed -e "s/{{INSTALADOR}}/$(basename "$installer")/g" -e "s/{{SHA256}}/$hash/g" \
+            .github/release-template.md > notas.md
+          gh release create "$GITHUB_REF_NAME" "$installer" \
+            --draft \
+            --verify-tag \
+            --title "dicta-me ${GITHUB_REF_NAME#v}" \
+            --notes-file notas.md

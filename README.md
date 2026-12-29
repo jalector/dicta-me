@@ -8,6 +8,25 @@ Aplicación de escritorio de dictado por voz. Mantienes un atajo de teclado (Ctr
 
 La especificación completa está en [`docs/especificacion.md`](docs/especificacion.md) y las decisiones de arquitectura en [`docs/adr/`](docs/adr/).
 
+## Instalar
+
+Necesitas Windows 10 u 11 de 64 bits, un micrófono y un procesador con AVX2, que tienen los Intel Core desde 2013 y los AMD Ryzen. La primera vez hace falta internet, para bajar el modelo de voz (unos 60 MB). Después funciona sin conexión.
+
+1. Entra a la [última versión](https://github.com/jalector/dicta-me/releases/latest) y descarga el archivo que termina en `x64-setup.exe`.
+2. Abre el archivo. Windows muestra «Windows protegió su PC» porque el instalador no está firmado. Pulsa **Más información** y después **Ejecutar de todas formas**.
+3. Sigue los pasos del instalador. No pide permisos de administrador.
+4. Abre dicta-me. La primera vez te guía para bajar el modelo, probar el micrófono y hacer un dictado.
+
+Para dictar, pon el cursor donde quieras escribir, mantén **Ctrl+Alt+Espacio**, habla y suelta. El icono de dicta-me queda junto al reloj. Al pulsarlo se abre un menú con el historial, los ajustes y la opción de salir.
+
+**Si algo no funciona:**
+
+- **Windows bloquea la app y no muestra «Ejecutar de todas formas».** Tu equipo tiene activado el Control inteligente de aplicaciones, que no acepta instaladores sin firma. dicta-me no se puede instalar ahí.
+- **dicta-me dice «Sin dictado: este procesador no es compatible».** El procesador no tiene AVX2.
+- **Quieres quitarla.** Abre **Configuración → Aplicaciones → Aplicaciones instaladas**, busca `dicta-me` y pulsa **Desinstalar**. Tus ajustes, tu historial y los modelos se conservan, salvo que marques la casilla para borrarlos.
+
+El resto de este documento es para quien quiera compilar dicta-me o cambiar su código.
+
 ## Prerrequisitos
 
 Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Instala estas herramientas antes de compilar.
@@ -56,6 +75,12 @@ Las versiones exactas de Rust, Node y pnpm están fijadas en el repositorio. Ins
    ```bash
    cargo install --locked tauri-driver --version 2.2.0
    ```
+
+10. cargo-about, solo para compilar el instalador:
+
+    ```bash
+    cargo install --locked cargo-about --version 0.9.3 --features cli
+    ```
 
 ### macOS
 
@@ -155,7 +180,7 @@ Abre la ventana con **Ajustes** o **Historial**, en el menú del icono de la ban
 
 | Pestaña | Qué se puede hacer |
 | --- | --- |
-| General | Cambiar el atajo y elegir entre mantenerlo presionado o pulsarlo para empezar y terminar |
+| General | Cambiar el atajo, elegir entre mantenerlo presionado o pulsarlo para empezar y terminar, y abrir dicta-me al iniciar Windows |
 | Audio | Elegir el micrófono |
 | Modelo | Elegir entre el rápido y el preciso, y descargar el que falte |
 | Diccionario | Agregar, editar y borrar reemplazos, por ejemplo «punto y aparte» por un salto de línea |
@@ -166,6 +191,8 @@ Cada cambio se guarda y se aplica al instante, sin reiniciar la app. Si hay un d
 Un atajo lleva Ctrl, Alt o Win con otra tecla, o es una tecla F1 a F24. En un teclado en español, `Ctrl+Alt` equivale a AltGr: un atajo como `Ctrl+Alt+Q` o `Ctrl+Alt+2` impide escribir `@` mientras dicta-me está abierto.
 
 Mientras se descarga un modelo se sigue dictando con el actual. Al terminar, la app cambia sola al nuevo.
+
+La casilla «Abrir dicta-me al iniciar Windows» registra el ejecutable que está abierto. No la actives desde `tauri dev`: quedaría registrado el de desarrollo.
 
 ## Comandos
 
@@ -187,7 +214,11 @@ cargo deny check
 pnpm --dir apps/desktop lint
 pnpm --dir apps/desktop test
 pnpm --dir apps/desktop tauri dev
-pnpm --dir apps/desktop tauri build
+pnpm --dir apps/desktop tauri build --no-bundle
+
+# Instalador (desde la raíz; solo Windows)
+pnpm --dir apps/desktop release:build
+pnpm --dir apps/desktop release:check
 
 # Pruebas de extremo a extremo y recursos (desde la raíz; solo Windows)
 pnpm --dir apps/desktop e2e:build
@@ -242,6 +273,34 @@ Ten en cuenta:
 - Los modelos se copian de la carpeta de datos de la app normal. Descarga antes el que haga falta en **Ajustes → Modelo**.
 
 La lista de pruebas a mano está en [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md).
+
+## Publicar una versión
+
+La CI compila el instalador y deja un borrador en GitHub Releases. Una persona lo prueba y lo publica (ADR 0032).
+
+1. Cambia la versión en `[workspace.package]`, dentro de `Cargo.toml`. Es el único lugar donde se escribe. Corre `cargo check` para actualizar `Cargo.lock`, y súbelo todo en un PR.
+2. Con el PR en `master`, crea y sube el tag:
+
+   ```bash
+   git switch master
+   git pull
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+
+   El workflow «Instalador» falla si el tag no coincide con la versión o si el commit no está en `master`.
+3. Abre el borrador en la página de versiones y descarga el instalador.
+4. Haz las pruebas de [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md) con ese archivo.
+5. Pulsa **Publish release**.
+
+No cambies el instalador de una versión publicada. Si tiene un error, publica otra versión.
+
+Para probar el instalador antes de subir el tag:
+
+- `release:build` genera las licencias de terceros y deja el instalador en `target/release/bundle/nsis/`.
+- `release:check` comprueba que mida 50 MB o menos, y que la app no pida librerías que un Windows limpio no trae.
+- Cada PR que cambia la app guarda además su instalador como artefacto del workflow «Instalador».
+- `pnpm --dir apps/desktop run licenses` genera solo el archivo de licencias. Lleva `run` porque pnpm tiene un comando propio con ese nombre.
 
 ## Licencia
 

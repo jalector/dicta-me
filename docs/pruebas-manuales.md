@@ -1,8 +1,10 @@
 # Pruebas manuales
 
-Dos comprobaciones que una persona hace con su voz y su micrófono. Junto con las pruebas de extremo a extremo (ADR 0026), cubren los dos primeros criterios de «El MVP está terminado cuando» (sección 2 de la [especificación](especificacion.md), ADR 0028). Se repiten antes de publicar una versión.
+Tres comprobaciones que una persona hace con su voz y su micrófono. Junto con las pruebas de extremo a extremo (ADR 0026), cubren los tres criterios de «El MVP está terminado cuando» (sección 2 de la [especificación](especificacion.md), ADR 0028 y ADR 0032). Se repiten antes de publicar una versión.
 
 ## Antes de empezar
+
+Estos pasos son para las pruebas 1 y 2. La 3 usa el instalador.
 
 1. Cierra dicta-me desde su icono en la bandeja, con **Salir**.
 2. Compila la versión normal. `e2e:build` deja la copia de prueba en la misma ruta, y esa copia ignora el micrófono:
@@ -35,6 +37,26 @@ Dos comprobaciones que una persona hace con su voz y su micrófono. Junto con la
 7. Vuelve a conectar la red y deja el modo como estaba.
 
 **Pasa si** todo funciona y no aparece ningún error.
+
+## 3. Instalar en un Windows limpio (RNF-07)
+
+Se hace en Windows Sandbox, un Windows limpio que se borra al cerrarlo. La primera vez hay que activarlo, en PowerShell como administrador, y reiniciar:
+
+```powershell
+Enable-WindowsOptionalFeature -Online -FeatureName "Containers-DisposableClientVM" -All
+```
+
+1. Cierra dicta-me en tu PC. Así el atajo llega a Windows Sandbox.
+2. Abre **Windows Sandbox** desde el menú Inicio.
+3. Dentro, abre Edge y descarga el instalador de la página de la versión. Un borrador no se ve sin iniciar sesión: en ese caso descárgalo en tu PC, cópialo y pégalo en el escritorio de Windows Sandbox.
+4. Empieza a contar el tiempo y abre el instalador. En el aviso de Windows, pulsa **Más información** y después **Ejecutar de todas formas**.
+5. Termina la instalación y abre dicta-me.
+6. Elige el modelo rápido y sigue los tres pasos del primer arranque.
+7. Detén el reloj cuando aparezca el texto del primer dictado, en el paso 3.
+
+**Pasa si** son menos de 3 minutos, no pidió permisos de administrador y no hizo falta instalar nada más a mano.
+
+Si falta WebView2, el instalador lo descarga solo. Ese tiempo cuenta.
 
 ## Resultados
 
