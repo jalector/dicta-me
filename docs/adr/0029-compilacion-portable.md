@@ -43,6 +43,8 @@ Se descartan:
 - dicta-me necesita un procesador con AVX2. Lo tienen los Intel Core desde 2013 y los AMD Ryzen. Algunos Celeron, Pentium y Atom posteriores no lo tienen.
 - En la PC de desarrollo (Ryzen 7 5800X, 4 hilos, modelo rápido) la latencia no cambia: 1.24 s con la compilación anterior y 1.23 s con la portable.
 - Un procesador con AVX-512 ya no lo aprovecha. El runner de la CI puede ser uno de ellos, y ahí el margen de RNF-01 era de 0.15 s (ADR 0016). El resultado con los dos cambios de este paso está en el ADR 0030.
+- Con un procesador Ivy Bridge emulado (Intel SDE 10.17), que no tiene AVX2, `dicta-cli` explica el motivo y termina con código 1. La versión anterior se detiene en una instrucción que ese procesador no tiene.
+- WebView2 no arranca dentro de ese emulador, ni siquiera con un procesador compatible. El aviso de la app se probó en una copia que siempre responde que el procesador no es compatible.
 - El ejecutable solo depende de DLL de Windows.
 - El `build.rs` de `whisper-rs-sys` no vigila estas variables. Quien cambie una debe limpiar ese crate, o Cargo reutiliza la compilación anterior. `.cargo/config.toml` da los comandos.
 - La primera compilación después de este cambio vuelve a compilar todo el workspace en Windows, porque cambian los `rustflags`.

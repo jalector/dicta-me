@@ -348,46 +348,46 @@ Si la prueba con el reloj falla, se corrige en una versión `0.1.1`. No se cambi
 
 **Compilación portable (RNF-01, RNF-06):**
 
-- [ ] `GGML_NATIVE` está en `OFF` en el `CMakeCache.txt` de whisper.cpp.
-- [ ] El ejecutable no depende de `MSVCP*`, `VCRUNTIME*` ni `VCOMP*`.
-- [ ] `latency (windows-latest)` da una mediana de 3.00 s o menos con la compilación portable y el VAD.
-- [ ] Con un procesador emulado sin AVX2, `dicta-cli` explica el motivo y no se cierra con `Illegal instruction`.
+- [x] `GGML_NATIVE` está en `OFF` en el `CMakeCache.txt` de whisper.cpp.
+- [x] El ejecutable no depende de `MSVCP*`, `VCRUNTIME*` ni `VCOMP*`.
+- [x] `latency (windows-latest)` da una mediana de 3.00 s o menos con la compilación portable y el VAD.
+- [x] Con un procesador emulado sin AVX2, `dicta-cli` explica el motivo y no se cierra con `Illegal instruction`.
 
 **VAD (RF-03, RNF-02):**
 
 - [ ] Un dictado en silencio muestra «No se reconoció ninguna voz» y no escribe nada.
-- [ ] `dicta-cli wer` con el corpus completo da 17.0 % o menos con la regla `Dictation`.
-- [ ] El ADR 0030 registra la precisión del modelo preciso y la latencia de los dos modelos con el VAD.
-- [ ] `pnpm --dir apps/desktop e2e` pasa en la PC de desarrollo.
-- [ ] `pnpm --dir apps/desktop e2e:resources` termina con código 0.
+- [x] `dicta-cli wer` con el corpus completo da 17.0 % o menos con la regla `Dictation`.
+- [x] El ADR 0030 registra la precisión del modelo preciso y la latencia de los dos modelos con el VAD.
+- [x] `pnpm --dir apps/desktop e2e` pasa en la PC de desarrollo.
+- [x] `pnpm --dir apps/desktop e2e:resources` termina con código 0.
 
 **Inicio con Windows (RF-07):**
 
-- [ ] En una instalación nueva la casilla está apagada.
+- [x] En una instalación nueva la casilla está apagada.
 - [ ] Con la casilla activa, al reiniciar Windows aparece el icono en la bandeja sin abrir ninguna ventana, y el atajo dicta.
 - [ ] Al apagarla en el Administrador de tareas, la casilla también aparece apagada.
-- [ ] Al desinstalar, `dicta-me` desaparece de «Aplicaciones de arranque».
-- [ ] El formato de `settings.json` no cambia.
+- [x] Al desinstalar, `dicta-me` desaparece de «Aplicaciones de arranque».
+- [x] El formato de `settings.json` no cambia.
 
 **Instalador (RNF-07):**
 
-- [ ] Mide 50 MB o menos.
-- [ ] No pide permisos de administrador.
-- [ ] Todas sus pantallas están en español.
-- [ ] «Aplicaciones instaladas» muestra `dicta-me`, la versión `0.1.0`, el editor `Juda Alector` y el icono propio.
-- [ ] Instalar encima de la misma versión conserva los modelos, los ajustes y el historial.
-- [ ] Desinstalar sin marcar la casilla conserva la carpeta de datos. Marcándola, la borra.
-- [ ] La carpeta de instalación tiene `THIRD-PARTY-LICENSES.txt`, y el archivo menciona whisper.cpp, Tauri y React.
+- [x] Mide 50 MB o menos.
+- [x] No pide permisos de administrador.
+- [x] Todas sus pantallas están en español.
+- [x] «Aplicaciones instaladas» muestra `dicta-me`, la versión `0.1.0`, el editor `Juda Alector` y el icono propio.
+- [x] Instalar encima de la misma versión conserva los modelos, los ajustes y el historial.
+- [x] Desinstalar sin marcar la casilla conserva la carpeta de datos. Marcándola, la borra.
+- [x] La carpeta de instalación tiene `THIRD-PARTY-LICENSES.txt`, y el archivo menciona whisper.cpp, Tauri y React.
 
 **Código y documentación:**
 
-- [ ] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
-- [ ] `crates/dicta-core/` no cambia.
-- [ ] La versión aparece solo en `Cargo.toml` y `Cargo.lock`.
-- [ ] `icons/` ya no tiene el logo de Tauri.
-- [ ] Las secciones 2, 3, 4, 5, 6, 7, 9 y 10 de `docs/especificacion.md`, `CLAUDE.md`, `README.md` y `docs/pruebas-manuales.md` reflejan este spec.
-- [ ] `docs/adr/` contiene los ADR `0029` a `0032`, cada uno con las secciones Contexto, Decisión y Consecuencias.
-- [ ] `ci (windows-latest)`, `ci (macos-latest)`, `latency (windows-latest)` e `installer (windows-latest)` quedan en verde en el PR, que cita RNF-07.
+- [x] Pasan todas las pruebas nombradas en el plan, cada una con su ID como prefijo.
+- [x] `crates/dicta-core/` no cambia.
+- [x] La versión aparece solo en `Cargo.toml` y `Cargo.lock`.
+- [x] `icons/` ya no tiene el logo de Tauri.
+- [x] Las secciones 2, 3, 4, 5, 6, 7, 9 y 10 de `docs/especificacion.md`, `CLAUDE.md`, `README.md` y `docs/pruebas-manuales.md` reflejan este spec.
+- [x] `docs/adr/` contiene los ADR `0029` a `0032`, cada uno con las secciones Contexto, Decisión y Consecuencias.
+- [x] `ci (windows-latest)`, `ci (macos-latest)`, `latency (windows-latest)` e `installer (windows-latest)` quedan en verde en el PR, que cita RNF-07.
 
 **Publicación, después del merge:**
 

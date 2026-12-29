@@ -47,7 +47,15 @@ RNF-02 se cumple. El margen sobre el 17 % baja a 0.58 puntos.
 | Preciso | 8 | 2.97 s | 3.00 s |
 | Preciso | 4 | 4.98 s | 4.99 s |
 
-RNF-01 solo aplica al modelo rápido, y se decide en el runner de la CI (ADR 0016). Primera corrida de `latency (windows-latest)` con los dos cambios, en el PR #13: **mediana de 2.90 s, la puerta pasa**. Son 2.65 s de transcripción y 0.25 s de pegado. En M3 fue de 2.85 s. El margen es de 0.10 s, y depende del procesador que asigne GitHub.
+RNF-01 solo aplica al modelo rápido, y se decide en el runner de la CI (ADR 0016). En M3 la mediana fue de 2.85 s. Con los dos cambios, `latency (windows-latest)` corrió tres veces en el PR #13, siempre con el mismo código de transcripción:
+
+| Commit | Mediana | Corridas | Puerta de 3.00 s |
+| --- | --- | --- | --- |
+| `b9f6232` | 2.90 s | 2.89 a 2.95 s | Pasa |
+| `e368602` | 3.36 s | 3.07 a 3.99 s | No pasa |
+| `905ace3` | 2.36 s | 2.34 a 2.50 s | Pasa |
+
+La puerta se cumple, porque no hubo dos fallos seguidos (ADR 0016). La diferencia no viene del VAD, que tardó entre 0.03 y 0.04 s por dictado en las tres. Con el mismo código, lo más probable es que venga del equipo que asigna GitHub, y puede volver a fallar por eso.
 
 **Otras:**
 
